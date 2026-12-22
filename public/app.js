@@ -378,10 +378,178 @@
   let turnTimer = null;
   let turnTimerKey = '';
   let demoMode = false;          // ?demo=1 静态预览模式（本地模拟出牌，不依赖联机）
+  // 出牌动画状态：记录上一帧的出牌/归属/回合，用于识别变化并驱动动画
+  let animShownLastPlayed;       // undefined = 还没渲染过
+  let animShownOwner = null;     // 出牌区那张牌是谁打的
+  let animShownLogTail;          // 上次渲染时的最后一条日志
+  let animShownTurnId = null;
+  let animToken = 0;
+  let pendingFly = null;         // 自己确认出牌时记录手牌落点 { cards:[{cardId,rect}], at }
+  let bannerTimer = null;
+
+  // ---- 出牌动画辅助 ----
+  function rectInStage(el) {
+    const stage = $('#game-stage');
+    if (!stage || !el) return null;
+    const s = stage.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+  }
+  // 找到某玩家的头像元素（自己用左下头像，对手用弧形席位）
+  function avatarElOf(playerId, state) {
+    if (!playerId) return null;
+    if (playerId === state.you.id) return $('#me-avatar');
+    const li = document.querySelector('.arc-player[data-id="' + playerId + '"]');
+    return li ? li.querySelector('.seat-avatar') : null;
+  }
+  // 从新增日志里找最近一次出牌的人
+  function findPlayActor(lines, players) {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = /^(.+?) (?:打出「|洗了牌堆|向 .+ 索要一张牌|与 .+ 交换了手牌)/.exec(lines[i]);
+      if (m) {
+        const p = (players || []).find(x => x.name === m[1]);
+        if (p) return p.id;
+      }
+    }
+    return null;
+  }
+  // 生成一张飞行的卡牌并做弧线缩放动画
+  function spawnFly(imgSrc, from, to, opts) {
+    opts = opts || {};
+    const layer = $('#fly-layer');
+    if (!layer || !from || !to) return null;
+    const el = document.createElement('div');
+    el.className = 'fly-card' + (opts.cls ? ' ' + opts.cls : '');
+    el.style.width = from.w + 'px';
+    el.style.height = from.h + 'px';
+    el.innerHTML = '<img src="' + imgSrc + '" alt="" />';
+    layer.appendChild(el);
+
+    const sx = to.w / from.w, sy = to.h / from.h;
+    const dx = (to.x + to.w / 2) - (from.x + from.w / 2);
+    const dy = (to.y + to.h / 2) - (from.y + from.h / 2);
+    const arc = opts.arc || 0;
+    const rot0 = opts.rot0 == null ? -12 : opts.rot0;
+    const rot1 = opts.rot1 == null ? 0 : opts.rot1;
+    const midScale = ((1 + sx) / 2) * 1.04;
+
+    const kf = [
+      { transform: 'translate(' + from.x + 'px,' + from.y + 'px) scale(1) rotate(' + rot0 + 'deg)', opacity: 1, offset: 0 },
+      { transform: 'translate(' + (from.x + dx * 0.55).toFixed(1) + 'px,' + (from.y + dy * 0.55 - arc).toFixed(1) + 'px) scale(' + midScale.toFixed(3) + ') rotate(' + ((rot0 + rot1) / 2) + 'deg)', opacity: 1, offset: 0.55 },
+      { transform: 'translate(' + (from.x + dx).toFixed(1) + 'px,' + (from.y + dy).toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ') rotate(' + rot1 + 'deg)', opacity: opts.fadeOut ? 0 : 1, offset: 1 },
+    ];
+    const anim = el.animate(kf, {
+      duration: opts.duration || 330,
+      delay: opts.delay || 0,
+      easing: opts.easing || 'cubic-bezier(.22,.85,.3,1)',
+      fill: 'both',
+    });
+    const done = () => { try { el.remove(); } catch (e) {} if (opts.onDone) opts.onDone(); };
+    anim.onfinish = done;
+    anim.oncancel = () => { try { el.remove(); } catch (e) {} };
+    return el;
+  }
+  // 播放一次出牌动画：新牌飞向出牌区、旧牌变猫背飞回出牌者头像、落定弹跳
+  function animatePlay(state, info) {
+    const playedEl = $('#played-card');
+    const zone = $('#play-zone');
+    if (!playedEl || !zone) return;
+    const target = rectInStage(playedEl);
+    if (!target) { playedEl.classList.remove('incoming'); return; }
+    const token = ++animToken;
+
+    // 旧牌：翻成橙色猫背，缩小飞回打出它的人的头像
+    if (info.prevPlayed && info.prevOwner) {
+      const av = rectInStage(avatarElOf(info.prevOwner, state));
+      if (av) {
+        const backTo = { x: av.x + av.w / 2 - 27, y: av.y + av.h / 2 - 37, w: 54, h: 74 };
+        spawnFly('cards/back.png', { x: target.x, y: target.y, w: target.w, h: target.h }, backTo, {
+          delay: 30, duration: 330, arc: 24, rot0: 0, rot1: 18, fadeOut: true,
+          easing: 'cubic-bezier(.4,0,.65,.65)',
+        });
+      }
+    }
+
+    // 新牌：隐藏原生牌，用飞行牌从起点飞到出牌区
+    playedEl.classList.add('incoming');
+    if (info.from) {
+      spawnFly(cardMeta(state.lastPlayed).img, info.from, target, {
+        duration: info.isMe ? 360 : 310,
+        arc: info.isMe ? 48 : 34,
+        rot0: info.isMe ? -16 : -10,
+        rot1: 0,
+        cls: 'play-fly',
+        onDone() {
+          if (token !== animToken) return;
+          playedEl.classList.remove('incoming');
+          playedEl.classList.remove('landed');
+          zone.classList.remove('landed');
+          void playedEl.offsetWidth;
+          playedEl.classList.add('landed');
+          zone.classList.add('landed');
+          setTimeout(() => {
+            if (token !== animToken) return;
+            playedEl.classList.remove('landed');
+            zone.classList.remove('landed');
+          }, 540);
+        },
+      });
+    } else {
+      playedEl.classList.remove('incoming');
+    }
+  }
+  // 回合切换：头像金圈脉冲；轮到自己弹出“轮到你了”
+  function pulseTurn(state) {
+    const el = avatarElOf(state.turnId, state);
+    if (el) {
+      el.classList.remove('turn-pulse');
+      void el.offsetWidth;
+      el.classList.add('turn-pulse');
+      setTimeout(() => el.classList.remove('turn-pulse'), 850);
+    }
+    if (state.turnId === state.you.id && state.phase === 'playing' && state.you.alive) {
+      const b = $('#turn-banner');
+      if (b) {
+        b.classList.remove('show');
+        void b.offsetWidth;
+        b.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => b.classList.remove('show'), 1500);
+      }
+    }
+  }
 
   function renderGame(state) {
     const canAct = state.you.isTurn && state.you.alive && !state.blocked;
     if (!canAct) selectedIdx.clear();
+
+    // ---- 先识别本帧的出牌 / 回合变化，DOM 更新后再触发动画 ----
+    const logs = state.log || [];
+    const logTail = logs.length ? logs[logs.length - 1] : '';
+    const firstRender = animShownLastPlayed === undefined;
+    const prevPlayed = animShownLastPlayed;
+    const prevOwner = animShownOwner;
+    const prevTurn = animShownTurnId;
+    const isNewGame = !firstRender && prevPlayed && !state.lastPlayed;
+    // 新增日志行（用于识别出牌事件，哪怕出的牌和桌面上的相同）
+    let newLines = [];
+    if (!firstRender && animShownLogTail !== undefined) {
+      let idx = -1;
+      for (let i = logs.length - 1; i >= 0; i--) {
+        if (logs[i] === animShownLogTail) { idx = i; break; }
+      }
+      if (idx >= 0) newLines = logs.slice(idx + 1);
+      else if (!animShownLogTail) newLines = logs; // 之前日志为空，全部视为新增
+    }
+    let playChanged = false, actorId = null;
+    if (!firstRender && !isNewGame && state.lastPlayed) {
+      const logActor = findPlayActor(newLines, state.players);
+      if (state.lastPlayed !== prevPlayed || logActor) {
+        playChanged = true;
+        actorId = logActor || (pendingFly ? state.you.id : null);
+      }
+    }
 
     // 弧形对手头像
     const ul = $('#opponents');
@@ -394,6 +562,7 @@
       const y = 22 + 8 * Math.pow(2 * t - 1, 2); // 两端略低、中间略高
       const li = document.createElement('li');
       li.className = 'arc-player' + (p.alive ? '' : ' dead') + (p.isTurn ? ' turn' : '');
+      li.dataset.id = p.id;
       li.style.left = x + '%';
       li.style.top = y + '%';
       li.innerHTML =
@@ -436,6 +605,38 @@
     // 手牌与操作按钮
     renderHand(state, canAct);
     $('#game-actions').hidden = !canAct;
+
+    // ---- 出牌动画 ----
+    if (playChanged) {
+      const isMe = actorId === state.you.id;
+      let from = null;
+      if (isMe && pendingFly && Date.now() - pendingFly.at < 4000) {
+        const hit = pendingFly.cards.find(c => c.cardId === state.lastPlayed && c.rect);
+        if (hit) from = hit.rect;
+      }
+      if (!from) {
+        const avRect = rectInStage(avatarElOf(actorId, state));
+        if (avRect) from = { x: avRect.x + avRect.w / 2 - 30, y: avRect.y + avRect.h / 2 - 42, w: 60, h: 84 };
+      }
+      animatePlay(state, { prevPlayed, prevOwner, from, isMe });
+      animShownOwner = actorId || null;
+    } else if (!state.lastPlayed && animShownLastPlayed) {
+      animShownOwner = null;
+    } else if (firstRender && state.lastPlayed) {
+      // 首帧就已有牌（如演示入口）：归属先记给当前回合玩家
+      animShownOwner = findPlayActor(logs, state.players) || state.turnId || null;
+    }
+    animShownLastPlayed = state.lastPlayed || null;
+    animShownLogTail = logTail;
+    pendingFly = null;
+
+    // ---- 回合变化提示 ----
+    if (firstRender || isNewGame) {
+      if (state.phase === 'playing' && state.turnId === state.you.id) pulseTurn(state);
+    } else if (state.phase === 'playing' && state.turnId !== prevTurn) {
+      pulseTurn(state);
+    }
+    animShownTurnId = state.turnId;
 
     if (state.phase === 'ended') showResult(state);
     else $('#result-overlay').hidden = true;
@@ -497,24 +698,48 @@
   function renderHand(state, canAct) {
     const hand = $('#hand');
     const empty = $('#hand-empty');
+    // 记录旧手牌位置，重建后让剩余手牌平滑滑到新位置（出牌后补位）
+    const prevRects = new Map();
+    Array.from(hand.children).forEach(el => {
+      if (el.dataset.cardKey) prevRects.set(el.dataset.cardKey, el.getBoundingClientRect());
+    });
     hand.innerHTML = '';
     const cards = state.you.hand;
     // 预选模式：有选中牌时展开间距
     hand.classList.toggle('select-mode', selectedIdx.size > 0);
     empty.hidden = cards.length > 0;
+    const occ = {};
     cards.forEach((cardId, idx) => {
       const meta = cardMeta(cardId);
       const el = document.createElement('div');
       el.className = 'card';
       el.title = meta.name;
       el.innerHTML = '<img src="' + meta.img + '" alt="' + meta.name + '" />';
+      const k = occ[cardId] = (occ[cardId] || 0);
+      occ[cardId]++;
+      el.dataset.cardKey = cardId + '#' + k;
       const playable = canAct && cardId !== 'defuse' && cardId !== 'bomb';
-      if (playable) el.onclick = () => onCardClick(idx, cardId, state);
+      if (playable) el.onclick = () => onCardClick(idx, cardId, state, el);
       else el.classList.add('disabled');
       if (selectedIdx.has(idx)) el.classList.add('selected');
       el.style.zIndex = String(2 + idx);
       hand.appendChild(el);
     });
+    // 剩余手牌补位滑动
+    if (prevRects.size) {
+      Array.from(hand.children).forEach(el => {
+        const old = prevRects.get(el.dataset.cardKey);
+        if (!old) return;
+        const now = el.getBoundingClientRect();
+        const dx = old.left - now.left, dy = old.top - now.top;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        if (el.classList.contains('selected')) return;
+        el.animate(
+          [{ transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(-5deg)' }, { transform: 'rotate(-5deg)' }],
+          { duration: 240, easing: 'cubic-bezier(.25,.8,.35,1)' }
+        );
+      });
+    }
     const playBtn = $('#btn-play');
     const ready = canAct && selectedIdx.size > 0;
     playBtn.disabled = !ready;
@@ -532,22 +757,50 @@
   }
 
   // ===== 出牌交互（预选多张 → 一次出牌）=====
-  function onCardClick(idx, cardId, state) {
+  function onCardClick(idx, cardId, state, el) {
     Sound.sfx('button', 0.6);
-    if (selectedIdx.has(idx)) selectedIdx.delete(idx);
-    else selectedIdx.add(idx);
-    renderHand(state, state.you.isTurn && state.you.alive && !state.blocked);
+    const hand = $('#hand');
+    if (selectedIdx.has(idx)) {
+      selectedIdx.delete(idx);
+      if (el) el.classList.remove('selected', 'pop');
+    } else {
+      selectedIdx.add(idx);
+      if (el) {
+        el.classList.remove('pop');
+        void el.offsetWidth;
+        el.classList.add('selected', 'pop');
+        setTimeout(() => { if (!el.classList.contains('selected')) el.classList.remove('pop'); }, 320);
+      }
+    }
+    hand.classList.toggle('select-mode', selectedIdx.size > 0);
+    const canAct = state.you.isTurn && state.you.alive && !state.blocked;
+    const playBtn = $('#btn-play');
+    const ready = canAct && selectedIdx.size > 0;
+    playBtn.disabled = !ready;
+    playBtn.classList.toggle('ready', ready);
+    playBtn.textContent = selectedIdx.size > 1 ? ('出牌 ×' + selectedIdx.size) : '出牌';
   }
 
   function confirmPlay(state) {
     const chosen = [...selectedIdx].sort((a, b) => a - b).map(i => state.you.hand[i]);
     if (!chosen.length) return;
+    // 记录所选卡牌在舞台里的位置，作为出牌飞行起点
+    const handEls = $('#hand').children;
+    const flyCards = [];
+    [...selectedIdx].sort((a, b) => a - b).forEach(i => {
+      const cardId = state.you.hand[i];
+      const el = handEls[i];
+      const rect = el ? rectInStage(el) : null;
+      if (rect) flyCards.push({ cardId, rect });
+    });
     const targets = {};
     const needTarget = chosen.filter(c => TARGET_CARDS.includes(c));
     let step = 0;
     const next = () => {
       if (step >= needTarget.length) {
         selectedIdx.clear();
+        pendingFly = flyCards.length ? { cards: flyCards, at: Date.now() } : null;
+        if (pendingFly) setTimeout(() => { if (pendingFly && Date.now() - pendingFly.at >= 3900) pendingFly = null; }, 4200);
         if (demoMode) { demoPlayCards(chosen, state); return; }
         send({ type: 'play_cards', cardIds: chosen, targets });
         return;
@@ -754,7 +1007,7 @@
       phase: 'playing', blocked: false, direction: 1, draws: 0,
       turnId: 'me', deckCount: 28, bombCount: 4, lastPlayed: 'skip',
       you: { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true,
-        hand: ['skip', 'exchange', 'predict', 'demand', 'defuse'], isTurn: true },
+        hand: ['skip', 'swap', 'predict', 'favor', 'defuse'], isTurn: true },
       players: [
         { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true, handCount: 5, isTurn: true },
         ...bots.map(b => ({ ...b, alive: true, isTurn: false })),
@@ -776,6 +1029,9 @@
       return true;
     });
     state.lastPlayed = chosen[chosen.length - 1];
+    // 模拟一条出牌日志，让出牌动画检测逻辑与真实联机一致
+    state.log = state.log || [];
+    state.log.push(state.you.name + ' 打出「' + cardMeta(state.lastPlayed).name + '」。');
     Sound.playEvent(chosen.map(c => CARD_SFX[c]).filter(Boolean), 'female');
     // 轮转到下一位对手
     const me = state.players.find(p => p.id === state.you.id);
