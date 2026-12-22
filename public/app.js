@@ -156,12 +156,12 @@
       this.syncButtons();
     },
     syncButtons() {
+      const playing = this.unlocked && this.bgm && !this.bgm.paused;
       $('#btn-sound').textContent = this.enabled ? '🔊' : '🔇';
       $('#btn-sound-game').textContent = this.enabled ? '🔊' : '🔇';
       const bgmBtn = $('#btn-bgm-game');
       if (bgmBtn) bgmBtn.textContent = this.bgmOn && this.enabled && playing ? '🎵' : '🔇';
       const pill = $('#bgm-toggle');
-      const playing = this.unlocked && this.bgm && !this.bgm.paused;
       pill.textContent = !this.bgmOn ? '🔇 BGM'
         : !this.enabled ? '🔇 BGM'
         : playing ? '🎵 BGM'
