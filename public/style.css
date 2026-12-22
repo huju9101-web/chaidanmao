@@ -322,7 +322,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   transform-origin: 50% 50%;
   filter: drop-shadow(0 0 5px rgba(255,255,255,.6)) drop-shadow(0 0 12px rgba(186,255,240,.38));
 }
-.deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .92; }
+.deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .5; }
 .deck-arrows .da-mirror { width: 100%; height: 100%; }
 /* 反向旋转时：镜像整个环——轨道方向、箭头朝向和拖尾一起反向 */
 .deck-arrows.ccw .da-mirror { transform: scaleX(-1); }
@@ -352,7 +352,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   0% { opacity: .42; transform: scale(.82); }
   16% { opacity: 1; transform: scale(1.08); }
   62% { opacity: 1; transform: scale(1.08); }
-  100% { opacity: .92; transform: scale(1); }
+  100% { opacity: .5; transform: scale(1); }
 }
 .turn-order {
   position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
