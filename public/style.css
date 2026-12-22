@@ -399,13 +399,13 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   box-shadow: 0 4px 12px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.9);
   transition: transform .18s cubic-bezier(.34,1.4,.64,1), box-shadow .18s ease, margin-left .2s ease, border-color .16s ease;
   margin-left: -20px;
-  transform: rotate(-5deg) translateY(0);
+  transform: translateY(0);
 }
 .card:first-child { margin-left: 0; }
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .card.disabled { cursor: not-allowed; filter: brightness(.85); }
 .card.selected {
-  transform: rotate(-2deg) translateY(-26px) scale(1.08);
+  transform: translateY(-26px) scale(1.08);
   border-color: #ffe27a;
   box-shadow: 0 0 0 3px rgba(255,226,122,.95), 0 0 22px rgba(255,220,100,.7), 0 14px 24px rgba(0,0,0,.45);
   z-index: 20;
@@ -413,9 +413,9 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 /* 点击选中时弹性上浮 */
 .card.pop { animation: card-pop .3s cubic-bezier(.34,1.56,.64,1); }
 @keyframes card-pop {
-  0% { transform: rotate(-5deg) translateY(0) scale(1); }
-  55% { transform: rotate(-1deg) translateY(-34px) scale(1.14); }
-  100% { transform: rotate(-2deg) translateY(-26px) scale(1.08); }
+  0% { transform: translateY(0) scale(1); }
+  55% { transform: translateY(-34px) scale(1.14); }
+  100% { transform: translateY(-26px) scale(1.08); }
 }
 .card.select-mode { margin-left: -8px; }
 

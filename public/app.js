@@ -767,7 +767,7 @@
         if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
         if (el.classList.contains('selected')) return;
         el.animate(
-          [{ transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(-5deg)' }, { transform: 'rotate(-5deg)' }],
+          [{ transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)' }, { transform: 'translate(0px, 0px)' }],
           { duration: 240, easing: 'cubic-bezier(.25,.8,.35,1)' }
         );
       });
@@ -951,7 +951,7 @@
     $('#bgm-toggle').onclick = () => Sound.toggleBgm();
     $('#btn-rules').onclick = () => {
       const body = document.createElement('div');
-      body.innerHTML = '<p style="line-height:1.8;font-size:14px;">活到最后即获胜。抽到「炸弹」且无「拆除」就出局。<br>你的回合可连续打出任意张牌，然后「摸牌」结束。<br>「拆除」只在摸到炸弹时自动使用，并把炸弹秘密放回牌堆。<br>「跳过」不摸牌结束回合；「甩锅」让指定玩家替你摸牌。</p>';
+      body.innerHTML = '<p style="line-height:1.8;font-size:14px;">活到最后即获胜。抽到「炸弹」且无「拆除」就出局。<br>你的回合可连续打出任意张牌，然后「摸牌」结束。<br>「拆除」只在摸到炸弹时自动使用，并把炸弹秘密放回牌堆。<br>「跳过」不摸牌结束回合；「甩锅」把回合交给指定玩家，从 TA 开始出牌或摸牌（甩锅张数可叠加）。</p>';
       const ok = document.createElement('button');
       ok.className = 'btn btn-primary'; ok.textContent = '知道了'; ok.onclick = closeModal;
       body.appendChild(ok);

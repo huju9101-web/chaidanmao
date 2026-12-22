@@ -207,8 +207,10 @@ function playCard(game, player, cardId, targetId) {
     if (cardId === 'blame1' || cardId === 'blame2') {
       const n = cardId === 'blame1' ? 1 : 2;
       game.draws += n; // 链式叠加：在现有义务上累加
+      // 被甩锅的人立即成为当前回合玩家：从 TA 开始出牌或摸牌
       game.turn = game.players.indexOf(target);
       game.log.push(`${player.name} 打出「${CARDS[cardId]}」，甩锅给 ${target.name}（${n} 张）。`);
+      game.log.push(`轮到 ${target.name}。`);
       return {};
     }
     if (cardId === 'swap') {
@@ -291,11 +293,19 @@ function applyAction(game, playerId, msg) {
     case 'play_card':
       return playCard(game, player, msg.cardId, msg.targetId);
     case 'play_cards': {
-      // 预选多张牌后一次打出；若中途回合转移或产生挂起提示则停止
+      // 预选多张牌后一次打出；若中途回合转移或产生挂起提示则停止。
+      // 出牌顺序：摸牌前的准备牌（洗牌/透视/预言/转向/交换/索要）→ 甩锅 → 结束回合的牌（跳过/抽底）。
+      // 甩锅会立即把回合交给被甩的人，所以先于跳过/抽底结算，保证“甩到谁就从谁开始”一定生效。
       const ids = Array.isArray(msg.cardIds) ? msg.cardIds.slice(0, 12) : [];
       const targets = msg.targets || {};
+      const prep = [], blame = [], enders = [];
+      for (const id of ids) {
+        if (id === 'blame1' || id === 'blame2') blame.push(id);
+        else if (id === 'skip' || id === 'bottom') enders.push(id);
+        else prep.push(id);
+      }
       let reveal = null;
-      for (const cardId of ids) {
+      for (const cardId of prep.concat(blame, enders)) {
         if (game.pendingPrompt || game.phase !== 'playing') break;
         if (game.players[game.turn].id !== playerId) break;
         if (player.hand.indexOf(cardId) < 0) continue;
