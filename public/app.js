@@ -850,7 +850,9 @@
     const meta = cardMeta(cardId);
     const body = document.createElement('div');
     body.className = 'choice-list';
-    const targets = state.players.filter(p => p.id !== state.you.id && p.alive);
+    // 甩锅可以甩给自己；交换/索要仍需选择其他玩家
+    const canSelf = cardId === 'blame1' || cardId === 'blame2';
+    const targets = state.players.filter(p => p.alive && (p.id !== state.you.id || canSelf));
     if (!targets.length) {
       const p = document.createElement('p'); p.textContent = '没有可选目标'; body.appendChild(p);
     }

@@ -203,13 +203,15 @@ function playCard(game, player, cardId, targetId) {
   if (TARGET_CARDS.has(cardId)) {
     const target = findPlayer(game, targetId);
     if (!target || !target.alive) throw new Error('目标玩家无效');
-    if (target.id === player.id) throw new Error('不能选择自己');
+    // 甩锅可以甩给自己；交换/索要不能选自己
+    if (target.id === player.id && cardId !== 'blame1' && cardId !== 'blame2') throw new Error('不能选择自己');
     if (cardId === 'blame1' || cardId === 'blame2') {
       const n = cardId === 'blame1' ? 1 : 2;
       game.draws += n; // 链式叠加：在现有义务上累加
-      // 被甩锅的人立即成为当前回合玩家：从 TA 开始出牌或摸牌
+      // 被甩锅的人立即成为当前回合玩家：从 TA 开始出牌或摸牌（甩给自己则自己继续，需摸 n 张）
       game.turn = game.players.indexOf(target);
-      game.log.push(`${player.name} 打出「${CARDS[cardId]}」，甩锅给 ${target.name}（${n} 张）。`);
+      const who = target.id === player.id ? '自己' : target.name;
+      game.log.push(`${player.name} 打出「${CARDS[cardId]}」，甩锅给 ${who}（${n} 张）。`);
       game.log.push(`轮到 ${target.name}。`);
       return {};
     }
@@ -237,6 +239,8 @@ function playCard(game, player, cardId, targetId) {
     case 'reverse':
       game.direction = -game.direction;
       game.log.push(`${player.name} 打出「转向」，出牌方向反转。`);
+      // 出了「转向」立刻交给新方向上的下一位玩家，自己不再操作
+      advanceTurn(game);
       break;
     case 'peek': {
       const top = game.deck.slice(0, 3).map(c => CARDS[c]);
