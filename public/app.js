@@ -377,6 +377,7 @@
   let selectedIdx = new Set();   // 预选的手牌下标
   let turnTimer = null;
   let turnTimerKey = '';
+  let demoMode = false;          // ?demo=1 静态预览模式（本地模拟出牌，不依赖联机）
 
   function renderGame(state) {
     const canAct = state.you.isTurn && state.you.alive && !state.blocked;
@@ -547,6 +548,7 @@
     const next = () => {
       if (step >= needTarget.length) {
         selectedIdx.clear();
+        if (demoMode) { demoPlayCards(chosen, state); return; }
         send({ type: 'play_cards', cardIds: chosen, targets });
         return;
       }
@@ -729,16 +731,18 @@
       $('#join-code').value = code;
       $('#nickname').focus();
     }
-    if (params.get('demo') === '1') {
-      showDemoGame();
+    if (params.get('demo') === '1' || params.get('demo') === 'play') {
+      showDemoGame(params.get('demo') === 'play');
       return;
     }
     showView('home');
     connect();
   }
 
-  // 仅用于 ?demo=1 预览游戏页面，不参与真实联机
-  function showDemoGame() {
+  // 仅用于 ?demo=1 / ?demo=play 预览游戏页面，不参与真实联机
+  function showDemoGame(preselect) {
+    demoMode = true;
+    selectedIdx.clear();
     const cat = DEFAULT_AVATAR;
     const demoState = {
       phase: 'playing', blocked: false, direction: 1, draws: 0,
@@ -755,8 +759,28 @@
       log: [], pending: null,
     };
     gameState = demoState;
+    if (preselect) { selectedIdx.add(0); selectedIdx.add(2); }
     renderGame(demoState);
     showView('game');
+  }
+
+  // 演示模式下本地模拟一次出牌：移除手牌、更新出牌区、轮转到下一位
+  function demoPlayCards(chosen, state) {
+    const remove = chosen.slice();
+    state.you.hand = state.you.hand.filter(c => {
+      const i = remove.indexOf(c);
+      if (i >= 0) { remove.splice(i, 1); return false; }
+      return true;
+    });
+    state.lastPlayed = chosen[chosen.length - 1];
+    Sound.playEvent(chosen.map(c => CARD_SFX[c]).filter(Boolean), 'female');
+    // 轮转到下一位对手
+    const me = state.players.find(p => p.id === state.you.id);
+    if (me) { me.handCount = state.you.hand.length; me.isTurn = false; }
+    const next = state.players.find(p => p.id !== state.you.id && p.alive);
+    if (next) { next.isTurn = true; state.turnId = next.id; }
+    state.you.isTurn = false;
+    renderGame(state);
   }
 
   init();
