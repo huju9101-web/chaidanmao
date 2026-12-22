@@ -1,0 +1,12 @@
+{
+  "name": "chaidanmao",
+  "version": "1.0.0",
+  "description": "拆弹猫（Exploding Kittens）网页版 · 好友约局模式",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
