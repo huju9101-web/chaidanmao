@@ -316,28 +316,30 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 
 /* 环绕左右两堆牌的白色发光箭头环（椭圆轨道 = 压扁的圆形轨道） */
 .deck-arrows {
-  position: absolute; left: 50%; top: 64px; width: 232px; height: 232px;
-  margin: -116px 0 0 -116px;
+  position: absolute; left: 50%; top: 64px; width: 276px; height: 276px;
+  margin: -138px 0 0 -138px;
   z-index: 6; pointer-events: none;
-  transform: scaleY(.72);
+  transform: scaleY(.76);
   transform-origin: 50% 50%;
-  filter: drop-shadow(0 0 4px rgba(255,255,255,.6)) drop-shadow(0 0 10px rgba(186,255,240,.38));
+  filter: drop-shadow(0 0 5px rgba(255,255,255,.6)) drop-shadow(0 0 12px rgba(186,255,240,.38));
 }
 .deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .58; }
+.deck-arrows .da-mirror { width: 100%; height: 100%; }
+/* 反向旋转时：镜像整个环——轨道方向、箭头朝向和拖尾一起反向 */
+.deck-arrows.ccw .da-mirror { transform: scaleX(-1); }
 .deck-arrows svg {
   width: 100%; height: 100%; display: block; overflow: visible;
   animation: deck-orbit 4s linear infinite;
   transform-origin: 50% 50%;
 }
-.deck-arrows.ccw svg { animation-direction: reverse; }
 .deck-arrows .da-track {
-  fill: none; stroke: rgba(244,255,251,.26); stroke-width: 2.5;
+  fill: none; stroke: rgba(244,255,251,.26); stroke-width: 3;
 }
 .deck-arrows .da-chev {
-  fill: none; stroke: #f4fffb; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: #f4fffb; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round;
 }
 .deck-arrows .da-trail {
-  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 10; stroke-linecap: round;
+  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 12; stroke-linecap: round;
 }
 .deck-arrows .da-trail-near { stroke: rgba(244,255,251,.32); }
 @keyframes deck-orbit {
@@ -524,5 +526,5 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   .card.select-mode { margin-left: -14px; }
   .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 84px; height: 118px; }
   .deck-stack::before, .deck-stack::after { height: 118px; }
-  .deck-arrows { top: 59px; transform: scaleY(.69); }
+  .deck-arrows { top: 59px; transform: scaleY(.7); }
 }
