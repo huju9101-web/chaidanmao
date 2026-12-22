@@ -89,6 +89,7 @@
         <button id="btn-game-back" class="back-btn" title="返回大厅">➜</button>
         <div class="top-tools game-tools">
           <button id="btn-game-chat" class="icon-btn" title="聊天">💬</button>
+          <button id="btn-bgm-game" class="icon-btn" title="背景音乐">🎵</button>
           <button id="btn-sound-game" class="icon-btn" title="音效开关">🔊</button>
         </div>
 
@@ -97,14 +98,20 @@
 
         <!-- 左侧炸弹概率仪表 -->
         <div class="bomb-meter">
-          <div class="bomb-pct" id="bomb-pct">0%</div>
-          <svg class="bomb-gauge" viewBox="0 0 100 56" aria-hidden="true">
-            <path d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#3a216e" stroke-width="13" stroke-linecap="round" />
-            <path id="bomb-gauge-fill" d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#ff5b6b" stroke-width="13" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="132" />
-          </svg>
-          <div class="bomb-cat"><img src="assets/avatar-cat.png" alt="" /></div>
           <svg class="bomb-wire" viewBox="0 0 70 60" aria-hidden="true">
-            <path d="M6 6 C 6 44, 38 58, 66 52" fill="none" stroke="#ffe08a" stroke-width="3" stroke-linecap="round" />
+            <path d="M6 6 C 6 44, 38 58, 66 52" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" />
+          </svg>
+          <div class="bomb-pct" id="bomb-pct">0%</div>
+          <svg class="bomb-gauge" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" fill="#fff" stroke="#3a3a4a" stroke-width="3" />
+            <path d="M25.96 74.04 A34 34 0 0 1 25.96 25.96" fill="none" stroke="#3ec46d" stroke-width="10" />
+            <path d="M25.96 25.96 A34 34 0 0 1 74.04 25.96" fill="none" stroke="#ffd23f" stroke-width="10" />
+            <path d="M74.04 25.96 A34 34 0 0 1 74.04 74.04" fill="none" stroke="#f04a3c" stroke-width="10" />
+            <g id="bomb-needle" transform="rotate(0 50 50)">
+              <path d="M50 50 L29 71 L35 52 Z" fill="#1c1c28" />
+              <circle cx="50" cy="50" r="9" fill="#1c1c28" />
+              <circle cx="50" cy="50" r="5" fill="#ffd23f" />
+            </g>
           </svg>
         </div>
 
@@ -118,6 +125,15 @@
             <span class="play-zone-ph">出牌区</span>
             <img id="played-card" class="played-card" alt="" hidden />
           </div>
+        </div>
+
+        <!-- 牌堆下方淡淡的带箭头出牌顺序圈 -->
+        <div class="order-ring" id="order-ring" aria-hidden="true">
+          <svg viewBox="0 0 300 80" preserveAspectRatio="none">
+            <ellipse cx="150" cy="40" rx="142" ry="30" fill="none" stroke="rgba(230,210,255,.22)" stroke-width="2" />
+            <polygon points="145,7 157,10 145,13" fill="rgba(230,210,255,.45)" />
+            <polygon points="155,67 143,70 155,73" fill="rgba(230,210,255,.45)" />
+          </svg>
         </div>
 
         <!-- 左下自己头像 + 黄色倒计时环 -->

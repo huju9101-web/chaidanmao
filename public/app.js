@@ -46,7 +46,7 @@
       this._onGesture = () => this.unlock();
       this.bgm = $('#bgm-audio');
       this.bgm.loop = true;
-      this.bgm.volume = 0.32;
+      this.bgm.volume = 0.5;
       this.bgm.preload = 'auto';
       this.bindUnlock();
       // 微信内置浏览器：JSBridge 就绪时尝试启动（仍可能因自动播放策略被拒，靠手势兜底）
@@ -60,14 +60,14 @@
     bindUnlock() {
       if (this.listenersBound) return;
       this.listenersBound = true;
-      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => {
+      ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click', 'keydown'].forEach(ev => {
         document.addEventListener(ev, this._onGesture, { passive: true });
       });
     },
     unbindUnlock() {
       if (!this.listenersBound) return;
       this.listenersBound = false;
-      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => {
+      ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click', 'keydown'].forEach(ev => {
         document.removeEventListener(ev, this._onGesture);
       });
     },
@@ -81,10 +81,8 @@
       const el = this.bgm;
       if (!el || !this.bgmSrc) return;
       const want = new URL(this.bgmSrc, location.href).href;
-      if (el.src !== want) {
-        el.src = this.bgmSrc;
-        el.load();
-      }
+      // 只改 src，不主动 load()：iOS/微信里 load() 后再 play() 容易因媒体未就绪被拒
+      if (el.src !== want) el.src = this.bgmSrc;
       const p = el.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
@@ -160,6 +158,8 @@
     syncButtons() {
       $('#btn-sound').textContent = this.enabled ? '🔊' : '🔇';
       $('#btn-sound-game').textContent = this.enabled ? '🔊' : '🔇';
+      const bgmBtn = $('#btn-bgm-game');
+      if (bgmBtn) bgmBtn.textContent = this.bgmOn && this.enabled && playing ? '🎵' : '🔇';
       const pill = $('#bgm-toggle');
       const playing = this.unlocked && this.bgm && !this.bgm.paused;
       pill.textContent = !this.bgmOn ? '🔇 BGM'
@@ -402,12 +402,10 @@
       ul.appendChild(li);
     });
 
-    // 炸弹概率仪表
+    // 炸弹概率仪表：指针随概率在绿→黄→红弧上转动
     const pct = state.deckCount > 0 ? Math.round((state.bombCount || 0) / state.deckCount * 100) : 0;
     $('#bomb-pct').textContent = pct + '%';
-    const fill = $('#bomb-gauge-fill');
-    fill.setAttribute('stroke-dashoffset', (132 * (1 - pct / 100)).toFixed(1));
-    fill.setAttribute('stroke', pct >= 25 ? '#ff4d5e' : pct >= 15 ? '#ff9b3d' : '#2fd8b0');
+    $('#bomb-needle').setAttribute('transform', 'rotate(' + (pct * 2.7).toFixed(1) + ' 50 50)');
 
     // 牌堆与出牌区
     $('#deck-left').textContent = '剩 ' + state.deckCount + ' 张';
@@ -445,6 +443,7 @@
   }
 
   function renderTurnOrder(state) {
+    $('#order-ring').classList.toggle('ccw', state.direction === -1);
     const box = $('#turn-order');
     box.innerHTML = '';
     const alive = state.players.filter(p => p.alive);
@@ -661,6 +660,7 @@
   function bindButtons() {
     $('#btn-sound').onclick = () => Sound.toggleSound();
     $('#btn-sound-game').onclick = () => Sound.toggleSound();
+    $('#btn-bgm-game').onclick = () => Sound.toggleBgm();
     $('#bgm-toggle').onclick = () => Sound.toggleBgm();
     $('#btn-rules').onclick = () => {
       const body = document.createElement('div');
@@ -693,7 +693,12 @@
       send({ type: 'join_room', code, name: getNick(), avatar: profile.avatar, gender: profile.gender });
     };
     $('#btn-start').onclick = () => { Sound.sfx('button'); send({ type: 'start_game' }); };
-    $('#btn-draw').onclick = () => { Sound.sfx('button', 0.5); send({ type: 'draw_card' }); };
+    $('#btn-draw').onclick = () => {
+      // 一次点击只摸一张：立即禁用，等服务器返回新的 game_state 再恢复
+      $('#btn-draw').disabled = true;
+      Sound.sfx('button', 0.5);
+      send({ type: 'draw_card' });
+    };
     $('#btn-play').onclick = () => { if (gameState) confirmPlay(gameState); };
     $('#btn-game-back').onclick = () => { if (self) send({ type: 'back_to_lobby' }); else showView('home'); };
     $('#btn-copy').onclick = copyLink;

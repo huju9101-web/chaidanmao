@@ -244,24 +244,20 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 .arc-player.dead .seat-count { opacity: .5; }
 .arc-player.turn .seat-avatar { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255,217,90,.65); }
 
-/* 炸弹概率仪表 */
+/* 炸弹概率仪表（仿原版圆形红黄绿表盘） */
 .bomb-meter {
-  position: absolute; left: 3%; top: 47%; z-index: 6;
-  width: 84px; height: 116px; display: flex; flex-direction: column; align-items: center;
+  position: absolute; left: 2%; top: 44%; z-index: 6;
+  width: 66px; display: flex; flex-direction: column; align-items: center;
 }
 .bomb-pct {
   background: #fff; color: #e8402a; font-size: 14px; font-weight: 900;
-  padding: 1px 7px; border-radius: 6px; border: 2px solid #ffd0c8;
-  box-shadow: 0 2px 6px rgba(0,0,0,.2); margin-bottom: -6px; z-index: 2;
+  padding: 1px 8px; border-radius: 7px; border: 2px solid #ffd0c8;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2); margin-bottom: -9px; z-index: 3;
+  position: relative;
 }
-.bomb-gauge { width: 76px; height: 44px; z-index: 1; }
-.bomb-cat {
-  position: absolute; left: 50%; top: 34px; transform: translateX(-50%);
-  width: 42px; height: 42px; border-radius: 50%; overflow: hidden;
-  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 2;
-}
-.bomb-cat img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.15); }
-.bomb-wire { position: absolute; left: 56px; top: 52px; width: 62px; height: 52px; z-index: 1; pointer-events: none; }
+.bomb-gauge { width: 62px; height: 62px; z-index: 2; position: relative; }
+#bomb-needle { transition: transform .35s ease; }
+.bomb-wire { position: absolute; left: 40px; top: 48px; width: 66px; height: 56px; z-index: 1; pointer-events: none; }
 
 /* 中间两块牌区 */
 .deck-row {
@@ -318,15 +314,21 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   font-size: 11px; color: #fff;
 }
 
-/* 底部淡淡的出牌顺序带箭头 */
+/* 牌堆下方淡淡的带箭头出牌顺序圈 */
+.order-ring {
+  position: absolute; left: 16%; right: 8%; top: 68%; z-index: 4;
+  height: 66px; pointer-events: none;
+}
+.order-ring svg { width: 100%; height: 100%; display: block; }
+.order-ring.ccw svg { transform: scaleX(-1); }
 .turn-order {
   position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
   display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap;
-  color: rgba(226, 208, 255, .28); font-size: 11px; font-weight: 700; pointer-events: none;
+  color: rgba(226, 208, 255, .22); font-size: 11px; font-weight: 700; pointer-events: none;
   padding: 0 14px; text-align: center;
 }
 .turn-order .to-arrow { font-size: 13px; opacity: .7; }
-.turn-order .to-me { color: rgba(255, 224, 138, .45); }
+.turn-order .to-me { color: rgba(255, 224, 138, .4); }
 
 /* 手牌区 */
 .hand-dock {
@@ -363,8 +365,8 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   background: #fff; cursor: pointer; position: relative; flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.9);
   transition: transform .16s ease, box-shadow .16s ease;
-  margin-left: -30px;
-  transform: rotate(-7deg) translateY(0);
+  margin-left: -20px;
+  transform: rotate(-5deg) translateY(0);
 }
 .card:first-child { margin-left: 0; }
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -375,7 +377,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   box-shadow: 0 0 0 2px var(--yellow), 0 10px 20px rgba(0,0,0,.45);
   z-index: 20;
 }
-.card.select-mode { margin-left: -14px; }
+.card.select-mode { margin-left: -8px; }
 .hand-empty {
   border: 2px dashed rgba(205, 175, 255, .45); border-radius: 16px;
   padding: 26px 46px; color: rgba(226, 208, 255, .55); font-size: 22px; font-weight: 800;
