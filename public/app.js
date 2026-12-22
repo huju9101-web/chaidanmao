@@ -763,8 +763,8 @@
     };
     gameState = demoState;
     if (preselect) { selectedIdx.add(0); selectedIdx.add(2); }
-    renderGame(demoState);
     showView('game');
+    try { renderGame(demoState); } catch (e) { console.error('demo render error', e); }
   }
 
   // 演示模式下本地模拟一次出牌：移除手牌、更新出牌区、轮转到下一位
