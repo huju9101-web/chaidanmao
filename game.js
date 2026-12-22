@@ -56,7 +56,7 @@ function createGame(playerList) {
   const n = playerList.length;
   const game = {
     phase: 'playing',
-    players: playerList.map(p => ({ id: p.id, name: p.name, hand: [], alive: true })),
+    players: playerList.map(p => ({ id: p.id, name: p.name, avatar: p.avatar || '', gender: p.gender || 'male', hand: [], alive: true })),
     deck: [],
     discard: [],
     direction: 1,   // 1 = 顺时针（索引递增），-1 = 逆时针
@@ -311,6 +311,8 @@ function publicState(game, playerId) {
     you: {
       id: you.id,
       name: you.name,
+      avatar: you.avatar || '',
+      gender: you.gender || 'male',
       alive: you.alive,
       hand: you.hand.slice(),
       isTurn: game.phase === 'playing' && you.alive && game.turn === youIdx,
@@ -318,6 +320,8 @@ function publicState(game, playerId) {
     players: game.players.map((p, i) => ({
       id: p.id,
       name: p.name,
+      avatar: p.avatar || '',
+      gender: p.gender || 'male',
       alive: p.alive,
       handCount: p.hand.length,
       isTurn: game.phase === 'playing' && p.alive && game.turn === i,

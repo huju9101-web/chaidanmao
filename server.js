@@ -34,6 +34,21 @@ function broadcastRoom(room, obj) {
 function cleanName(name) {
   return (String(name || '').trim().slice(0, 20) || '玩家');
 }
+function cleanAvatar(avatar) {
+  const s = String(avatar || '');
+  // 仅接受压缩后的 data:image URL，限制 200KB 以内
+  if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return '';
+  if (s.length > 200 * 1024) return '';
+  return s;
+}
+function cleanGender(gender) {
+  return gender === 'female' ? 'female' : 'male';
+}
+function pushChat(room, entry) {
+  room.chat.push(entry);
+  if (room.chat.length > 60) room.chat.splice(0, room.chat.length - 60);
+  broadcastRoom(room, { type: 'chat', message: entry });
+}
 
 function broadcastRoomState(room) {
   broadcastRoom(room, {
@@ -41,7 +56,11 @@ function broadcastRoomState(room) {
     code: room.code,
     hostId: room.hostId,
     started: !!room.game && room.game.phase === 'playing',
-    players: room.players.map(p => ({ id: p.id, name: p.name, isHost: p.id === room.hostId })),
+    chat: room.chat,
+    players: room.players.map(p => ({
+      id: p.id, name: p.name, avatar: p.avatar || '', gender: p.gender || 'male',
+      isHost: p.id === room.hostId,
+    })),
   });
 }
 
@@ -54,11 +73,15 @@ function broadcastGameState(room) {
 // ---- 房间/大厅操作 ----
 function handleCreate(ws, msg) {
   const code = genCode();
-  const player = { id: genId(), secret: genId(), name: cleanName(msg.name), ws, isHost: true };
-  const room = { code, hostId: player.id, players: [player], game: null };
+  const player = {
+    id: genId(), secret: genId(), name: cleanName(msg.name),
+    avatar: cleanAvatar(msg.avatar), gender: cleanGender(msg.gender), ws, isHost: true,
+  };
+  const room = { code, hostId: player.id, players: [player], game: null, chat: [] };
   rooms.set(code, room);
   connections.set(ws, { roomCode: code, playerId: player.id });
   send(ws, { type: 'joined', code, playerId: player.id, secret: player.secret, isHost: true });
+  pushChat(room, { system: true, text: `${player.name} 创建了房间，欢迎来玩～`, time: Date.now() });
   broadcastRoomState(room);
 }
 
@@ -70,10 +93,14 @@ function handleJoin(ws, msg) {
   if (room.game && room.game.phase === 'playing') throw new Error('游戏已开始，无法加入');
   if (room.players.length >= MAX_PLAYERS) throw new Error('房间已满（最多 6 人）');
   if (room.players.some(p => p.name === name)) throw new Error('昵称已被占用，请换一个');
-  const player = { id: genId(), secret: genId(), name, ws };
+  const player = {
+    id: genId(), secret: genId(), name,
+    avatar: cleanAvatar(msg.avatar), gender: cleanGender(msg.gender), ws,
+  };
   room.players.push(player);
   connections.set(ws, { roomCode: code, playerId: player.id });
   send(ws, { type: 'joined', code, playerId: player.id, secret: player.secret, isHost: false });
+  pushChat(room, { system: true, text: `${player.name} 加入了房间`, time: Date.now() });
   broadcastRoomState(room);
 }
 
@@ -86,6 +113,7 @@ function handleRejoin(ws, msg) {
   player.ws = ws;
   connections.set(ws, { roomCode: code, playerId: player.id });
   send(ws, { type: 'joined', code, playerId: player.id, secret: player.secret, isHost: player.id === room.hostId });
+  send(ws, { type: 'chat_history', messages: room.chat || [] });
   if (room.game) broadcastGameState(room);
   else broadcastRoomState(room);
 }
@@ -97,7 +125,10 @@ function handleStart(ws, msg) {
   if (room.hostId !== conn.playerId) throw new Error('只有房主能开始游戏');
   if (room.players.length < 2) throw new Error('至少需要 2 名玩家');
   if (room.game && room.game.phase === 'playing') throw new Error('游戏已开始');
-  room.game = createGame(room.players.map(p => ({ id: p.id, name: p.name })));
+  room.game = createGame(room.players.map(p => ({
+    id: p.id, name: p.name, avatar: p.avatar, gender: p.gender,
+  })));
+  pushChat(room, { system: true, text: '游戏开始，祝好运！', time: Date.now() });
   broadcastGameState(room);
 }
 
@@ -110,13 +141,73 @@ function handleBackToLobby(ws) {
   broadcastRoomState(room);
 }
 
+function handleChat(ws, msg) {
+  const conn = connections.get(ws);
+  if (!conn) throw new Error('未加入房间');
+  const room = rooms.get(conn.roomCode);
+  if (!room) throw new Error('房间不存在');
+  const player = room.players.find(p => p.id === conn.playerId);
+  if (!player) throw new Error('玩家不存在');
+  const text = String(msg.text || '').trim().slice(0, 120);
+  if (!text) return;
+  pushChat(room, {
+    senderId: player.id, name: player.name, avatar: player.avatar || '',
+    text, time: Date.now(),
+  });
+}
+
+function handleAvatar(ws, msg) {
+  const conn = connections.get(ws);
+  if (!conn) throw new Error('未加入房间');
+  const room = rooms.get(conn.roomCode);
+  if (!room) throw new Error('房间不存在');
+  const player = room.players.find(p => p.id === conn.playerId);
+  if (!player) throw new Error('玩家不存在');
+  player.avatar = cleanAvatar(msg.avatar);
+  player.gender = cleanGender(msg.gender);
+  if (room.game) {
+    const gp = room.game.players.find(p => p.id === player.id);
+    if (gp) { gp.avatar = player.avatar; gp.gender = player.gender; }
+  }
+  room.chat.push({ system: true, text: `${player.name} 更新了头像`, time: Date.now() });
+  if (room.chat.length > 60) room.chat.splice(0, room.chat.length - 60);
+  broadcastRoomState(room);
+  if (room.game) broadcastGameState(room);
+}
+
+// 根据本次操作新增的日志推断要播放的音效
+function soundsFromLogs(logs) {
+  const sounds = [];
+  for (const line of logs) {
+    if (line.includes('摸到炸弹，用「拆除」化解')) sounds.push('defbomb');
+    else if (line.includes('摸到炸弹且无「拆除」')) sounds.push('bomb');
+    else if (line.includes('获胜') || line.includes('平局')) sounds.push('gameover');
+    else if (line.includes('打出「跳过」')) sounds.push('skip');
+    else if (line.includes('打出「转向」')) sounds.push('reverse');
+    else if (line.includes('打出「透视」')) sounds.push('perspect');
+    else if (line.includes('打出「预言」')) sounds.push('prediction');
+    else if (line.includes('洗了牌堆')) sounds.push('shuffle');
+    else if (line.includes('打出「甩锅')) sounds.push('be_transfer');
+    else if (line.includes('索要一张牌')) sounds.push('be_transfer');
+    else if (line.includes('交给')) sounds.push('take_card');
+    else if (line.includes('打出「') || line.includes('摸到「')) sounds.push('take_card');
+  }
+  return [...new Set(sounds)];
+}
+
 function handleGameAction(ws, msg) {
   const conn = connections.get(ws);
   if (!conn) throw new Error('未加入房间');
   const room = rooms.get(conn.roomCode);
   if (!room || !room.game) throw new Error('游戏未开始');
+  const beforeLen = room.game.log.length;
+  const actor = room.game.players.find(p => p.id === conn.playerId);
   const result = applyAction(room.game, conn.playerId, msg);
   if (result && result.reveal) send(ws, { type: 'reveal', kind: result.reveal.kind, data: result.reveal.data });
+  const sounds = soundsFromLogs(room.game.log.slice(beforeLen));
+  if (sounds.length) {
+    broadcastRoom(room, { type: 'sfx', sounds, actorGender: actor ? actor.gender : 'male' });
+  }
   broadcastGameState(room);
 }
 
@@ -137,7 +228,8 @@ const server = http.createServer((req, res) => {
   }
   const types = {
     '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-    '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json',
+    '.mp3': 'audio/mpeg',
   };
   fs.readFile(filePath, (err, data) => {
     if (err) {
@@ -163,6 +255,8 @@ wss.on('connection', ws => {
         case 'rejoin': return handleRejoin(ws, msg);
         case 'start_game': return handleStart(ws, msg);
         case 'back_to_lobby': return handleBackToLobby(ws);
+        case 'chat': return handleChat(ws, msg);
+        case 'update_avatar': return handleAvatar(ws, msg);
         case 'play_card':
         case 'draw_card':
         case 'give_card':

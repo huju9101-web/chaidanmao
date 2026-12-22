@@ -4,33 +4,124 @@
   const $ = sel => document.querySelector(sel);
 
   const CARD_META = {
-    bomb:    { name: '炸弹',   emoji: '💣', color: '#ff5b5b' },
-    defuse:  { name: '拆除',   emoji: '🛠️', color: '#3ecf8e' },
-    skip:    { name: '跳过',   emoji: '⏭️', color: '#4f8cff' },
-    blame1:  { name: '甩锅×1', emoji: '🎯', color: '#ff9f43' },
-    blame2:  { name: '甩锅×2', emoji: '💥', color: '#ff7b3f' },
-    reverse: { name: '转向',   emoji: '🔄', color: '#a06bff' },
-    peek:    { name: '透视',   emoji: '👁️', color: '#4fd1ff' },
-    predict: { name: '预言',   emoji: '🔮', color: '#ff6bd6' },
-    shuffle: { name: '洗牌',   emoji: '🔀', color: '#6bb0ff' },
-    bottom:  { name: '抽底',   emoji: '⬇️', color: '#8a93a6' },
-    swap:    { name: '交换',   emoji: '🔁', color: '#3dd9c5' },
-    favor:   { name: '索要',   emoji: '🤲', color: '#f7c948' },
+    bomb:    { name: '炸弹',   img: 'cards/bomb.png',       color: '#d85a30' },
+    defuse:  { name: '拆除',   img: 'cards/defbomb.png',    color: '#12a887' },
+    skip:    { name: '跳过',   img: 'cards/skip.png',       color: '#1d76d8' },
+    blame1:  { name: '甩锅×1', img: 'cards/flge.png',       color: '#f06a1f' },
+    blame2:  { name: '甩锅×2', img: 'cards/doubleflge.png', color: '#f06a1f' },
+    reverse: { name: '转向',   img: 'cards/reverse.png',    color: '#7b5ce6' },
+    peek:    { name: '透视',   img: 'cards/persp.png',      color: '#12a887' },
+    predict: { name: '预言',   img: 'cards/prediction.png', color: '#9a4fd6' },
+    shuffle: { name: '洗牌',   img: 'cards/shuffle.png',    color: '#12a887' },
+    bottom:  { name: '抽底',   img: 'cards/bottomcard.png', color: '#12a887' },
+    swap:    { name: '交换',   img: 'cards/exchange.png',   color: '#12a887' },
+    favor:   { name: '索要',   img: 'cards/demand.png',     color: '#f06a1f' },
+  };
+  const CARD_SFX = {
+    skip: 'skip', reverse: 'reverse', peek: 'perspect', predict: 'prediction',
+    shuffle: 'shuffle', bottom: 'take_card', blame1: 'be_transfer', blame2: 'be_transfer',
+    swap: 'be_transfer', favor: 'be_transfer', defuse: 'defbomb', bomb: 'bomb',
   };
   const TARGET_CARDS = ['blame1', 'blame2', 'swap', 'favor'];
-  const cardMeta = id => CARD_META[id] || { name: id, emoji: '🂠', color: '#ccc' };
+  const QUICK_CHATS = ['哈哈哈哈', '快抽快抽！', '别甩我 😱', '太绝了', 'GG～', '来一局？'];
+  const DEFAULT_AVATAR = 'assets/avatar-cat.png';
+  const cardMeta = id => CARD_META[id] || { name: id, img: 'cards/back_no_shadow.png', color: '#888' };
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ===== 音效引擎 =====
+  const Sound = {
+    enabled: localStorage.getItem('bc_sound') !== '0',
+    bgmOn: localStorage.getItem('bc_bgm') !== '0',
+    bgm: null,
+    bgmSrc: '',
+    unlocked: false,
+    init() {
+      this.bgm = new Audio();
+      this.bgm.loop = true;
+      this.bgm.volume = 0.32;
+      this.bgm.preload = 'auto';
+      document.addEventListener('pointerdown', () => this.unlock(), { once: true });
+      document.addEventListener('keydown', () => this.unlock(), { once: true });
+      this.syncButtons();
+    },
+    unlock() {
+      this.unlocked = true;
+      if (this.bgmSrc) this.playBgm(this.bgmSrc);
+    },
+    playBgm(src) {
+      this.bgmSrc = src;
+      if (!this.enabled || !this.bgmOn || !this.unlocked) return;
+      if (this.bgm.src.endsWith(src) && !this.bgm.paused) return;
+      this.bgm.src = src;
+      this.bgm.play().catch(() => {});
+    },
+    stopBgm() { this.bgm.pause(); },
+    sfx(name, volume = 0.85, delay = 0) {
+      if (!this.enabled) return;
+      const play = () => {
+        const a = new Audio('audio/' + name + '.mp3');
+        a.volume = volume;
+        a.play().catch(() => {});
+      };
+      if (delay > 0) setTimeout(play, delay * 1000);
+      else play();
+    },
+    voice(gender, beUsed = false, delay = 0.25) {
+      const prefix = (gender === 'female' ? 'female' : 'male') + (beUsed ? '_be_use_' : '_use_');
+      const i = Math.floor(Math.random() * 3);
+      this.sfx(prefix + i, 0.75, delay);
+    },
+    playEvent(sounds, gender) {
+      for (const name of sounds) {
+        this.sfx(name, name === 'bomb' ? 1.0 : 0.85);
+        if (name === 'defbomb') this.sfx('debomb', 0.7, 0.12);
+      }
+      // 角色语音：甩锅/索要时播放「被使用」，其余播放「使用」
+      const main = sounds[0];
+      if (main && main !== 'gameover' && main !== 'bomb') {
+        this.voice(gender, main === 'be_transfer', 0.2);
+      }
+    },
+    toggleSound() {
+      this.enabled = !this.enabled;
+      localStorage.setItem('bc_sound', this.enabled ? '1' : '0');
+      if (!this.enabled) this.stopBgm();
+      else if (this.bgmSrc) this.playBgm(this.bgmSrc);
+      this.syncButtons();
+      if (this.enabled) this.sfx('button');
+    },
+    toggleBgm() {
+      this.bgmOn = !this.bgmOn;
+      localStorage.setItem('bc_bgm', this.bgmOn ? '1' : '0');
+      if (this.bgmOn) this.playBgm(this.bgmSrc || 'bg.mp3');
+      else this.stopBgm();
+      this.syncButtons();
+    },
+    syncButtons() {
+      $('#btn-sound').textContent = this.enabled ? '🔊' : '🔇';
+      const pill = $('#bgm-toggle');
+      pill.textContent = this.bgmOn ? '🎵 BGM' : '🔇 BGM';
+      pill.classList.toggle('on', this.bgmOn && this.enabled);
+    },
+  };
+
   let ws = null;
-  let self = null;      // { code, playerId, secret, isHost }
+  let self = null;
   let roomState = null;
   let gameState = null;
   let afterOpen = null;
   let toastTimer = null;
+  let profile = {
+    nickname: localStorage.getItem('bc_nick') || '',
+    avatar: localStorage.getItem('bc_avatar') || '',
+    gender: localStorage.getItem('bc_gender') || 'male',
+  };
 
-  // ---- 基础 UI ----
+  // ===== 基础 UI =====
   function showView(name) {
     ['home', 'lobby', 'game'].forEach(v => { $('#view-' + v).hidden = v !== name; });
+    if (name === 'game') Sound.playBgm('bgm.mp3');
+    else Sound.playBgm('bg.mp3');
   }
   function toast(text, isErr) {
     const t = $('#toast');
@@ -50,11 +141,53 @@
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function getNick() {
-    const n = $('#nickname').value.trim().slice(0, 20);
+    const n = ($('#nickname').value || '').trim().slice(0, 20);
     return n || ('玩家' + Math.floor(Math.random() * 90 + 10));
   }
 
-  // ---- 网络 ----
+  function applyProfileToForm() {
+    $('#nickname').value = profile.nickname;
+    $('#avatar-preview').src = profile.avatar || DEFAULT_AVATAR;
+    document.querySelectorAll('.gender-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.gender === profile.gender);
+    });
+  }
+  function saveProfile() {
+    profile.nickname = $('#nickname').value.trim().slice(0, 20);
+    localStorage.setItem('bc_nick', profile.nickname);
+    localStorage.setItem('bc_avatar', profile.avatar || '');
+    localStorage.setItem('bc_gender', profile.gender);
+  }
+
+  // 头像压缩
+  function handleAvatarFile(file) {
+    if (!file || !file.type.startsWith('image/')) { toast('请选择图片文件', true); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const min = Math.min(img.width, img.height);
+        const sx = (img.width - min) / 2, sy = (img.height - min) / 2;
+        ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+        const data = canvas.toDataURL('image/jpeg', 0.78);
+        if (data.length > 190 * 1024) { toast('图片太大，请换一张', true); return; }
+        profile.avatar = data;
+        $('#avatar-preview').src = data;
+        saveProfile();
+        Sound.sfx('Prefab_FlipCard_fresh_card');
+        if (self) send({ type: 'update_avatar', avatar: profile.avatar, gender: profile.gender });
+        toast('头像已设置 ✓');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ===== 网络 =====
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     ws = new WebSocket(proto + location.host);
@@ -73,12 +206,23 @@
       case 'room_state':
         roomState = msg; gameState = null;
         renderLobby(msg);
+        renderChat(msg.chat || []);
         showView('lobby');
+        break;
+      case 'chat_history':
+        renderChat(msg.messages || []);
+        break;
+      case 'chat':
+        pushChat(msg.message);
+        Sound.sfx('Prefab_FlipCard_open_other', 0.5);
         break;
       case 'game_state':
         gameState = msg.state;
         renderGame(msg.state);
         showView('game');
+        break;
+      case 'sfx':
+        Sound.playEvent(msg.sounds, msg.actorGender);
         break;
       case 'reveal':
         showReveal(msg);
@@ -94,14 +238,70 @@
     }
   }
 
-  // ---- 渲染 ----
+  // ===== 聊天 =====
+  let chatMessages = [];
+  function renderChat(messages) {
+    chatMessages = messages.slice();
+    ['lobby-chat', 'game-chat'].forEach(id => renderChatBox($('#' + id)));
+  }
+  function pushChat(message) {
+    if (!message) return;
+    const dup = chatMessages.some(m => m.time === message.time && m.text === message.text && m.senderId === message.senderId);
+    if (dup) return;
+    chatMessages.push(message);
+    if (chatMessages.length > 60) chatMessages.shift();
+    ['lobby-chat', 'game-chat'].forEach(id => renderChatBox($('#' + id)));
+  }
+  function renderChatBox(box) {
+    if (!box) return;
+    box.innerHTML = '';
+    for (const m of chatMessages) {
+      const row = document.createElement('div');
+      row.className = 'chat-item' + (m.system ? ' system' : '');
+      if (m.system) {
+        row.innerHTML = '<div class="c-text">' + escapeHtml(m.text) + '</div>';
+      } else {
+        const av = m.avatar || DEFAULT_AVATAR;
+        row.innerHTML =
+          '<img class="c-avatar" src="' + av + '" alt="" />' +
+          '<div class="c-body"><div class="c-name">' + escapeHtml(m.name) + '</div>' +
+          '<div class="c-text">' + escapeHtml(m.text) + '</div></div>';
+      }
+      box.appendChild(row);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+  function sendChat(input) {
+    const text = input.value.trim();
+    if (!text) return;
+    send({ type: 'chat', text });
+    input.value = '';
+    Sound.sfx('button', 0.5);
+  }
+  function initQuickChats() {
+    ['lobby-quick', 'game-quick'].forEach(id => {
+      const box = $('#' + id);
+      QUICK_CHATS.forEach(q => {
+        const b = document.createElement('button');
+        b.className = 'quick-btn';
+        b.textContent = q;
+        b.onclick = () => { send({ type: 'chat', text: q }); Sound.sfx('button', 0.5); };
+        box.appendChild(b);
+      });
+    });
+  }
+
+  // ===== 渲染 =====
   function renderLobby(room) {
     $('#lobby-code').textContent = room.code;
     const ul = $('#lobby-players');
     ul.innerHTML = '';
     for (const p of room.players) {
       const li = document.createElement('li');
-      li.innerHTML = '<span>' + escapeHtml(p.name) + '</span><span class="host-badge">' + (p.isHost ? '房主' : '') + '</span>';
+      li.innerHTML =
+        '<img class="p-avatar" src="' + (p.avatar || DEFAULT_AVATAR) + '" alt="" />' +
+        '<span class="p-name">' + escapeHtml(p.name) + '</span>' +
+        '<span class="host-badge">' + (p.isHost ? '房主' : '') + '</span>';
       ul.appendChild(li);
     }
     $('#btn-start').hidden = !(self && self.isHost);
@@ -114,8 +314,10 @@
     $('#turn-draws').textContent = state.draws > 0 ? ('还需摸 ' + state.draws + ' 张') : '';
     $('#turn-direction').textContent = state.direction === 1 ? '顺时针' : '逆时针';
     $('#deck-count').textContent = state.deckCount;
+    $('#deck-count-badge').textContent = '× ' + state.deckCount;
     const dt = state.discardTop ? cardMeta(state.discardTop) : null;
-    $('#discard-top').textContent = dt ? (dt.emoji + dt.name) : '空';
+    $('#discard-top').textContent = dt ? dt.name : '空';
+    $('#discard-card').src = dt ? dt.img : 'cards/back_no_shadow.png';
 
     renderOpponents(state);
     renderLog(state);
@@ -134,7 +336,10 @@
       if (p.id === state.you.id) continue;
       const li = document.createElement('li');
       li.className = (p.alive ? '' : 'dead ') + (p.isTurn ? 'turn' : '');
-      li.innerHTML = '<span>' + escapeHtml(p.name) + '</span><span class="count">' + p.handCount + ' 张</span>';
+      li.innerHTML =
+        '<img class="p-avatar" src="' + (p.avatar || DEFAULT_AVATAR) + '" alt="" />' +
+        '<span class="p-name">' + escapeHtml(p.name) + '</span>' +
+        '<span class="count">' + p.handCount + ' 张</span>';
       ul.appendChild(li);
     }
   }
@@ -158,15 +363,18 @@
       const meta = cardMeta(cardId);
       const el = document.createElement('div');
       el.className = 'card';
-      el.style.background = meta.color;
-      el.innerHTML = '<span class="emoji">' + meta.emoji + '</span><span>' + meta.name + '</span>';
+      el.title = meta.name;
+      el.innerHTML = '<img src="' + meta.img + '" alt="' + meta.name + '" />';
       const playable = canAct && cardId !== 'defuse' && cardId !== 'bomb';
       if (playable) el.onclick = () => onCardClick(cardId, state);
       else el.classList.add('disabled');
       hand.appendChild(el);
     }
-
-    $('#my-tag').innerHTML = escapeHtml(state.you.name) + '<span class="me">（我）</span>' + (state.you.alive ? '' : '<span class="me">已出局</span>');
+    const av = state.you.avatar || profile.avatar || DEFAULT_AVATAR;
+    $('#my-tag').innerHTML =
+      '<img class="p-avatar" style="width:28px;height:28px;" src="' + av + '" alt="" />' +
+      escapeHtml(state.you.name) + '<span class="me">（我）</span>' +
+      (state.you.alive ? '' : '<span class="me" style="color:var(--red)">已出局</span>');
     $('#my-tag').classList.toggle('dead', !state.you.alive);
     $('#btn-draw').disabled = !(state.you.isTurn && state.you.alive && !state.blocked);
   }
@@ -179,8 +387,11 @@
     $('#btn-back-lobby').hidden = !(self && self.isHost);
   }
 
-  // ---- 出牌交互 ----
+  // ===== 出牌交互 =====
   function onCardClick(cardId, state) {
+    Sound.sfx('button', 0.6);
+    const sfx = CARD_SFX[cardId];
+    if (sfx) Sound.sfx(sfx, 0.75);
     if (TARGET_CARDS.includes(cardId)) openTargetModal(cardId, state);
     else send({ type: 'play_card', cardId });
   }
@@ -196,14 +407,14 @@
     for (const t of targets) {
       const b = document.createElement('button');
       b.className = 'choice';
-      b.textContent = t.name;
+      b.innerHTML = '<img class="p-avatar" style="display:inline-block;vertical-align:middle;width:28px;height:28px;margin-right:8px;" src="' + (t.avatar || DEFAULT_AVATAR) + '" alt="" />' + escapeHtml(t.name);
       b.onclick = () => { send({ type: 'play_card', cardId, targetId: t.id }); closeModal(); };
       body.appendChild(b);
     }
     openModal('选择「' + meta.name + '」的目标', body);
   }
 
-  // ---- 挂起提示 ----
+  // ===== 挂起提示 =====
   function showPending(state) {
     const pending = state.pending;
     if (pending.type === 'place_bomb') openPlaceBombModal(state);
@@ -228,7 +439,7 @@
     inp.type = 'number'; inp.min = 1; inp.max = state.deckCount + 1; inp.inputMode = 'numeric';
     inp.placeholder = '第 1~' + (state.deckCount + 1) + ' 张（从顶数）';
     const ok = document.createElement('button');
-    ok.className = 'primary'; ok.textContent = '指定';
+    ok.className = 'btn btn-primary'; ok.textContent = '指定';
     ok.onclick = () => {
       const v = parseInt(inp.value, 10);
       if (!v || v < 1 || v > state.deckCount + 1) { toast('请输入有效位置', true); return; }
@@ -246,7 +457,7 @@
       const meta = cardMeta(cardId);
       const b = document.createElement('button');
       b.className = 'choice';
-      b.textContent = meta.emoji + ' ' + meta.name;
+      b.innerHTML = '<img src="' + meta.img + '" style="width:26px;height:36px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px;" alt="" />' + meta.name;
       b.onclick = () => { send({ type: 'give_card', cardId }); closeModal(); };
       body.appendChild(b);
     }
@@ -264,13 +475,12 @@
     }
     body.appendChild(p);
     const ok = document.createElement('button');
-    ok.className = 'primary'; ok.textContent = '知道了';
+    ok.className = 'btn btn-primary'; ok.textContent = '知道了';
     ok.onclick = closeModal;
     body.appendChild(ok);
     openModal(msg.kind === 'peek' ? '透视结果' : '预言结果', body);
   }
 
-  // ---- 复制链接 ----
   function copyLink() {
     const url = location.origin + '/?code=' + (roomState ? roomState.code : (self ? self.code : ''));
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -286,25 +496,60 @@
     document.body.removeChild(ta);
   }
 
-  // ---- 初始化 ----
+  // ===== 绑定 =====
   function bindButtons() {
-    $('#btn-create').onclick = () => send({ type: 'create_room', name: getNick() });
+    $('#btn-sound').onclick = () => Sound.toggleSound();
+    $('#bgm-toggle').onclick = () => Sound.toggleBgm();
+    $('#btn-rules').onclick = () => {
+      const body = document.createElement('div');
+      body.innerHTML = '<p style="line-height:1.8;font-size:14px;">活到最后即获胜。抽到「炸弹」且无「拆除」就出局。<br>你的回合可连续打出任意张牌，然后「摸牌」结束。<br>「拆除」只在摸到炸弹时自动使用，并把炸弹秘密放回牌堆。<br>「跳过」不摸牌结束回合；「甩锅」让指定玩家替你摸牌。</p>';
+      const ok = document.createElement('button');
+      ok.className = 'btn btn-primary'; ok.textContent = '知道了'; ok.onclick = closeModal;
+      body.appendChild(ok);
+      openModal('玩法速览', body);
+    };
+    $('#avatar-file').onchange = e => { handleAvatarFile(e.target.files[0]); e.target.value = ''; };
+    document.querySelectorAll('.gender-btn').forEach(b => {
+      b.onclick = () => {
+        profile.gender = b.dataset.gender;
+        document.querySelectorAll('.gender-btn').forEach(x => x.classList.toggle('active', x === b));
+        saveProfile();
+        if (self) send({ type: 'update_avatar', avatar: profile.avatar, gender: profile.gender });
+        Sound.sfx('button', 0.6);
+      };
+    });
+    $('#btn-create').onclick = () => {
+      saveProfile();
+      Sound.sfx('button');
+      send({ type: 'create_room', name: getNick(), avatar: profile.avatar, gender: profile.gender });
+    };
     $('#btn-join').onclick = () => {
       const code = $('#join-code').value.trim().toUpperCase();
       if (code.length !== 5) { toast('请输入 5 位房间码', true); return; }
-      send({ type: 'join_room', code, name: getNick() });
+      saveProfile();
+      Sound.sfx('button');
+      send({ type: 'join_room', code, name: getNick(), avatar: profile.avatar, gender: profile.gender });
     };
-    $('#btn-start').onclick = () => send({ type: 'start_game' });
-    $('#btn-draw').onclick = () => send({ type: 'draw_card' });
+    $('#btn-start').onclick = () => { Sound.sfx('button'); send({ type: 'start_game' }); };
+    $('#btn-draw').onclick = () => { Sound.sfx('button', 0.5); send({ type: 'draw_card' }); };
     $('#btn-copy').onclick = copyLink;
     $('#btn-leave').onclick = () => { localStorage.removeItem('chaidanmao_session'); location.reload(); };
     $('#btn-rematch').onclick = () => { $('#result-overlay').hidden = true; send({ type: 'start_game' }); };
     $('#btn-back-lobby').onclick = () => { $('#result-overlay').hidden = true; send({ type: 'back_to_lobby' }); };
     $('#join-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-join').click(); });
     $('#nickname').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-create').click(); });
+    $('#lobby-chat-send').onclick = () => sendChat($('#lobby-chat-input'));
+    $('#lobby-chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(e.target); });
+    $('#game-chat-send').onclick = () => sendChat($('#game-chat-input'));
+    $('#game-chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(e.target); });
+    $('#btn-game-chat').onclick = () => { $('#game-chat-drawer').hidden = false; Sound.sfx('button', 0.5); };
+    $('#btn-game-chat-close').onclick = () => { $('#game-chat-drawer').hidden = true; };
   }
 
   function init() {
+    Sound.init();
+    applyProfileToForm();
+    initQuickChats();
     bindButtons();
     const params = new URLSearchParams(location.search);
     const code = (params.get('code') || '').toUpperCase();
