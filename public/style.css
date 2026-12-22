@@ -263,31 +263,31 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   position: absolute; left: 24%; right: 8%; top: 43%; z-index: 6;
   display: flex; align-items: flex-start; justify-content: center; gap: 32px;
 }
-.deck-stack { position: relative; width: 104px; flex-shrink: 0; z-index: 1; }
+.deck-stack { position: relative; width: 96px; flex-shrink: 0; z-index: 1; }
 .deck-stack::before, .deck-stack::after {
-  content: ""; position: absolute; left: 0; top: 0; width: 104px; height: 144px;
-  border-radius: 13px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
+  content: ""; position: absolute; left: 0; top: 0; width: 96px; height: 132px;
+  border-radius: 12px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
 }
 .deck-stack::before { transform: translate(4px, 4px); background: #eaa347; }
 .deck-stack::after { transform: translate(2px, 2px); background: #f2ad51; }
 .deck-back {
-  position: relative; z-index: 2; width: 104px; height: 144px; border-radius: 13px;
+  position: relative; z-index: 2; width: 96px; height: 132px; border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0,0,0,.35); display: block;
 }
 .deck-left {
-  position: relative; z-index: 3; margin: -32px auto 0; width: fit-content;
+  position: relative; z-index: 3; margin: -30px auto 0; width: fit-content;
   background: #eaa24a; color: #5a2a00; font-size: 15px; font-weight: 900;
-  padding: 4px 12px; border-radius: 7px; border: 1.5px solid #ffd79a;
+  padding: 3px 11px; border-radius: 7px; border: 1.5px solid #ffd79a;
   box-shadow: 0 2px 6px rgba(0,0,0,.2);
 }
 .play-zone {
-  width: 104px; height: 144px; border-radius: 15px;
+  width: 96px; height: 132px; border-radius: 14px;
   background: rgba(74, 44, 140, .55); border: 2px dashed rgba(205, 175, 255, .35);
   display: flex; align-items: center; justify-content: center;
   box-shadow: inset 0 2px 12px rgba(0,0,0,.2);
 }
-.play-zone-ph { font-size: 16px; font-weight: 800; color: rgba(205, 175, 255, .6); letter-spacing: 1px; }
-.played-card { width: 104px; height: 144px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.play-zone-ph { font-size: 15px; font-weight: 800; color: rgba(205, 175, 255, .6); letter-spacing: 1px; }
+.played-card { width: 96px; height: 132px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 
 /* 左下自己头像与黄色倒计时环 */
 .me-seat {
@@ -315,7 +315,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 
 /* 环绕左右两堆牌的白色发光箭头环（椭圆轨道 = 压扁的圆形轨道） */
 .deck-arrows {
-  position: absolute; left: 50%; top: 72px; width: 292px; height: 292px;
+  position: absolute; left: 50%; top: 66px; width: 292px; height: 292px;
   margin: -146px 0 0 -146px;
   z-index: 6; pointer-events: none;
   transform: scaleY(.88);
@@ -337,10 +337,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 .deck-arrows .da-chev {
   fill: none; stroke: #f4fffb; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round;
 }
-.deck-arrows .da-trail {
-  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 13; stroke-linecap: round;
-}
-.deck-arrows .da-trail-near { stroke: rgba(244,255,251,.32); }
+/* 两组箭头：第一个最亮，后面两个逐级变淡 */
+.deck-arrows .da-a1 { opacity: 1; }
+.deck-arrows .da-a2 { opacity: .52; }
+.deck-arrows .da-a3 { opacity: .26; }
 @keyframes deck-orbit {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -524,9 +524,9 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   .card { width: 72px; height: 104px; margin-left: -28px; }
   .card.select-mode { margin-left: -14px; }
   .deck-row { gap: 26px; }
-  .deck-stack { width: 92px; }
-  .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 92px; height: 128px; }
-  .deck-stack::before, .deck-stack::after { height: 128px; }
-  .deck-left { margin-top: -30px; font-size: 14px; padding: 3px 10px; }
-  .deck-arrows { top: 64px; transform: scaleY(.8); }
+  .deck-stack { width: 86px; }
+  .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 86px; height: 120px; }
+  .deck-stack::before, .deck-stack::after { height: 120px; }
+  .deck-left { margin-top: -28px; font-size: 13px; padding: 3px 9px; }
+  .deck-arrows { top: 60px; transform: scaleY(.8); }
 }
