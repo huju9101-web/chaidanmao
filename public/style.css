@@ -257,38 +257,37 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 }
 .bomb-gauge { width: 62px; height: 62px; z-index: 2; position: relative; }
 #bomb-needle { transition: transform .35s ease; }
-.bomb-wire { position: absolute; left: 40px; top: 48px; width: 66px; height: 56px; z-index: 1; pointer-events: none; }
 
 /* 中间两块牌区 */
 .deck-row {
   position: absolute; left: 24%; right: 8%; top: 43%; z-index: 6;
-  display: flex; align-items: flex-start; justify-content: center; gap: 16px;
+  display: flex; align-items: flex-start; justify-content: center; gap: 32px;
 }
-.deck-stack { position: relative; width: 92px; flex-shrink: 0; z-index: 1; }
+.deck-stack { position: relative; width: 104px; flex-shrink: 0; z-index: 1; }
 .deck-stack::before, .deck-stack::after {
-  content: ""; position: absolute; left: 0; top: 0; width: 92px; height: 128px;
-  border-radius: 12px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
+  content: ""; position: absolute; left: 0; top: 0; width: 104px; height: 144px;
+  border-radius: 13px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
 }
 .deck-stack::before { transform: translate(4px, 4px); background: #eaa347; }
 .deck-stack::after { transform: translate(2px, 2px); background: #f2ad51; }
 .deck-back {
-  position: relative; z-index: 2; width: 92px; height: 128px; border-radius: 12px;
+  position: relative; z-index: 2; width: 104px; height: 144px; border-radius: 13px;
   box-shadow: 0 4px 12px rgba(0,0,0,.35); display: block;
 }
 .deck-left {
-  position: relative; z-index: 3; margin: -30px auto 0; width: fit-content;
-  background: #eaa24a; color: #5a2a00; font-size: 14px; font-weight: 900;
-  padding: 3px 10px; border-radius: 7px; border: 1.5px solid #ffd79a;
+  position: relative; z-index: 3; margin: -32px auto 0; width: fit-content;
+  background: #eaa24a; color: #5a2a00; font-size: 15px; font-weight: 900;
+  padding: 4px 12px; border-radius: 7px; border: 1.5px solid #ffd79a;
   box-shadow: 0 2px 6px rgba(0,0,0,.2);
 }
 .play-zone {
-  width: 92px; height: 128px; border-radius: 14px;
+  width: 104px; height: 144px; border-radius: 15px;
   background: rgba(74, 44, 140, .55); border: 2px dashed rgba(205, 175, 255, .35);
   display: flex; align-items: center; justify-content: center;
   box-shadow: inset 0 2px 12px rgba(0,0,0,.2);
 }
-.play-zone-ph { font-size: 15px; font-weight: 800; color: rgba(205, 175, 255, .6); letter-spacing: 1px; }
-.played-card { width: 92px; height: 128px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.play-zone-ph { font-size: 16px; font-weight: 800; color: rgba(205, 175, 255, .6); letter-spacing: 1px; }
+.played-card { width: 104px; height: 144px; border-radius: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 
 /* 左下自己头像与黄色倒计时环 */
 .me-seat {
@@ -316,10 +315,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 
 /* 环绕左右两堆牌的白色发光箭头环（椭圆轨道 = 压扁的圆形轨道） */
 .deck-arrows {
-  position: absolute; left: 50%; top: 64px; width: 276px; height: 276px;
-  margin: -138px 0 0 -138px;
+  position: absolute; left: 50%; top: 72px; width: 292px; height: 292px;
+  margin: -146px 0 0 -146px;
   z-index: 6; pointer-events: none;
-  transform: scaleY(.76);
+  transform: scaleY(.88);
   transform-origin: 50% 50%;
   filter: drop-shadow(0 0 5px rgba(255,255,255,.6)) drop-shadow(0 0 12px rgba(186,255,240,.38));
 }
@@ -336,10 +335,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   fill: none; stroke: rgba(244,255,251,.26); stroke-width: 3;
 }
 .deck-arrows .da-chev {
-  fill: none; stroke: #f4fffb; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: #f4fffb; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round;
 }
 .deck-arrows .da-trail {
-  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 12; stroke-linecap: round;
+  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 13; stroke-linecap: round;
 }
 .deck-arrows .da-trail-near { stroke: rgba(244,255,251,.32); }
 @keyframes deck-orbit {
@@ -524,7 +523,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   .brand h1 { font-size: 20px; }
   .card { width: 72px; height: 104px; margin-left: -28px; }
   .card.select-mode { margin-left: -14px; }
-  .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 84px; height: 118px; }
-  .deck-stack::before, .deck-stack::after { height: 118px; }
-  .deck-arrows { top: 59px; transform: scaleY(.7); }
+  .deck-row { gap: 26px; }
+  .deck-stack { width: 92px; }
+  .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 92px; height: 128px; }
+  .deck-stack::before, .deck-stack::after { height: 128px; }
+  .deck-left { margin-top: -30px; font-size: 14px; padding: 3px 10px; }
+  .deck-arrows { top: 64px; transform: scaleY(.8); }
 }
