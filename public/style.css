@@ -264,7 +264,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   position: absolute; left: 24%; right: 8%; top: 43%; z-index: 6;
   display: flex; align-items: flex-start; justify-content: center; gap: 16px;
 }
-.deck-stack { position: relative; width: 92px; flex-shrink: 0; }
+.deck-stack { position: relative; width: 92px; flex-shrink: 0; z-index: 1; }
 .deck-stack::before, .deck-stack::after {
   content: ""; position: absolute; left: 0; top: 0; width: 92px; height: 128px;
   border-radius: 12px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
@@ -314,13 +314,42 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   font-size: 11px; color: #fff;
 }
 
-/* 牌堆下方淡淡的带箭头出牌顺序圈 */
-.order-ring {
-  position: absolute; left: 16%; right: 8%; top: 68%; z-index: 4;
-  height: 66px; pointer-events: none;
+/* 围绕牌堆旋转的白色发光箭头环 */
+.deck-arrows {
+  position: absolute; left: -28px; top: -10px; width: 148px; height: 148px;
+  z-index: 5; pointer-events: none; opacity: .62;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,.6)) drop-shadow(0 0 10px rgba(186,255,240,.38));
 }
-.order-ring svg { width: 100%; height: 100%; display: block; }
-.order-ring.ccw svg { transform: scaleX(-1); }
+.deck-arrows svg {
+  width: 100%; height: 100%; display: block; overflow: visible;
+  animation: deck-orbit 3.6s linear infinite;
+  transform-origin: 50% 50%;
+}
+.deck-arrows.ccw svg { animation-direction: reverse; }
+.deck-arrows .da-track {
+  fill: none; stroke: rgba(244,255,251,.26); stroke-width: 2.5;
+}
+.deck-arrows .da-chev {
+  fill: none; stroke: #f4fffb; stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.deck-arrows .da-trail {
+  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 8; stroke-linecap: round;
+}
+.deck-arrows .da-trail-near { stroke: rgba(244,255,251,.32); }
+@keyframes deck-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+/* “轮到你”时像视频那样：亮起、加速扫过并淡出 */
+.deck-arrows.sweep { animation: deck-sweep 1s cubic-bezier(.2,.7,.3,1); }
+.deck-arrows.sweep svg { animation-duration: 1.05s; }
+@keyframes deck-sweep {
+  0% { opacity: .18; transform: scale(.82); }
+  16% { opacity: 1; transform: scale(1.09); }
+  62% { opacity: 1; transform: scale(1.09); }
+  100% { opacity: .62; transform: scale(1); }
+}
 .turn-order {
   position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
   display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap;
@@ -400,7 +429,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 .fly-card.play-fly { box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 26px rgba(255,225,120,.75), 0 12px 26px rgba(0,0,0,.45); }
 
 /* 出牌区落定弹跳与光环 */
-.play-zone { position: relative; }
+.play-zone { position: relative; z-index: 2; }
 .play-zone::after {
   content: ""; position: absolute; inset: 0; border-radius: 18px;
   border: 3px solid rgba(255,228,130,0); pointer-events: none; opacity: 0;
@@ -492,4 +521,5 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   .card.select-mode { margin-left: -14px; }
   .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 84px; height: 118px; }
   .deck-stack::before, .deck-stack::after { height: 118px; }
+  .deck-arrows { left: -32px; top: -15px; }
 }

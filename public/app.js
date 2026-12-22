@@ -386,6 +386,7 @@
   let animToken = 0;
   let pendingFly = null;         // 自己确认出牌时记录手牌落点 { cards:[{cardId,rect}], at }
   let bannerTimer = null;
+  let deckSweepTimer = null;
 
   // ---- 出牌动画辅助 ----
   function rectInStage(el) {
@@ -517,6 +518,15 @@
         clearTimeout(bannerTimer);
         bannerTimer = setTimeout(() => b.classList.remove('show'), 1500);
       }
+      // 围绕牌堆的白色箭头环亮起并加速扫过一圈（与视频一致）
+      const ring = $('#deck-arrows');
+      if (ring) {
+        ring.classList.remove('sweep');
+        void ring.offsetWidth;
+        ring.classList.add('sweep');
+        clearTimeout(deckSweepTimer);
+        deckSweepTimer = setTimeout(() => ring.classList.remove('sweep'), 1020);
+      }
     }
   }
 
@@ -645,7 +655,8 @@
   }
 
   function renderTurnOrder(state) {
-    $('#order-ring').classList.toggle('ccw', state.direction === -1);
+    const ring = $('#deck-arrows');
+    if (ring) ring.classList.toggle('ccw', state.direction === -1);
     const box = $('#turn-order');
     box.innerHTML = '';
     const alive = state.players.filter(p => p.alive);
