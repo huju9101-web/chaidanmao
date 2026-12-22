@@ -29,39 +29,94 @@
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ===== 音效引擎 =====
+  // 微信/iOS 内置浏览器会阻止异步回调里的 audio.play()，必须在用户手势的同步调用栈里
+  // 反复尝试播放，直到真正成功；因此这里不设 once，失败后保留监听等下一次点击。
   const Sound = {
     enabled: localStorage.getItem('bc_sound') !== '0',
     bgmOn: localStorage.getItem('bc_bgm') !== '0',
     bgm: null,
     bgmSrc: '',
     unlocked: false,
+    listenersBound: false,
+    _onGesture: null,
+    shouldPlayBgm() {
+      return this.enabled && this.bgmOn && !!this.bgmSrc;
+    },
     init() {
-      this.bgm = new Audio();
+      this._onGesture = () => this.unlock();
+      this.bgm = $('#bgm-audio');
       this.bgm.loop = true;
       this.bgm.volume = 0.32;
       this.bgm.preload = 'auto';
-      document.addEventListener('pointerdown', () => this.unlock(), { once: true });
-      document.addEventListener('keydown', () => this.unlock(), { once: true });
+      this.bindUnlock();
+      // 微信内置浏览器：JSBridge 就绪时尝试启动（仍可能因自动播放策略被拒，靠手势兜底）
+      document.addEventListener('WeixinJSBridgeReady', () => this.unlock(), false);
+      if (window.WeixinJSBridge) this.unlock();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && this.shouldPlayBgm() && this.bgm.paused) this.tryPlayBgm();
+      });
       this.syncButtons();
     },
+    bindUnlock() {
+      if (this.listenersBound) return;
+      this.listenersBound = true;
+      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => {
+        document.addEventListener(ev, this._onGesture, { passive: true });
+      });
+    },
+    unbindUnlock() {
+      if (!this.listenersBound) return;
+      this.listenersBound = false;
+      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => {
+        document.removeEventListener(ev, this._onGesture);
+      });
+    },
     unlock() {
-      this.unlocked = true;
-      if (this.bgmSrc) this.playBgm(this.bgmSrc);
+      if (!this.shouldPlayBgm()) return;
+      // 已经确认在播放就不用重复触发
+      if (this.unlocked && !this.bgm.paused) return;
+      this.tryPlayBgm();
+    },
+    tryPlayBgm() {
+      const el = this.bgm;
+      if (!el || !this.bgmSrc) return;
+      const want = new URL(this.bgmSrc, location.href).href;
+      if (el.src !== want) {
+        el.src = this.bgmSrc;
+        el.load();
+      }
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          this.unlocked = true;
+          this.unbindUnlock();
+          this.syncButtons();
+        }).catch(() => {
+          // 被浏览器拒绝：可能不在手势栈内，重新绑定监听等待下一次交互
+          this.bindUnlock();
+          this.syncButtons();
+        });
+      } else {
+        this.unlocked = true;
+        this.unbindUnlock();
+        this.syncButtons();
+      }
     },
     playBgm(src) {
       this.bgmSrc = src;
-      if (!this.enabled || !this.bgmOn || !this.unlocked) return;
-      if (this.bgm.src.endsWith(src) && !this.bgm.paused) return;
-      this.bgm.src = src;
-      this.bgm.play().catch(() => {});
+      if (!this.shouldPlayBgm()) return;
+      if (this.unlocked && !this.bgm.paused && this.bgm.src.endsWith(src)) return;
+      this.tryPlayBgm();
     },
-    stopBgm() { this.bgm.pause(); },
+    stopBgm() { if (this.bgm) this.bgm.pause(); this.syncButtons(); },
     sfx(name, volume = 0.85, delay = 0) {
       if (!this.enabled) return;
       const play = () => {
         const a = new Audio('audio/' + name + '.mp3');
+        a.setAttribute('playsinline', '');
         a.volume = volume;
-        a.play().catch(() => {});
+        const p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
       };
       if (delay > 0) setTimeout(play, delay * 1000);
       else play();
@@ -91,6 +146,11 @@
       if (this.enabled) this.sfx('button');
     },
     toggleBgm() {
+      // 开关本来就开着但还没解锁成功时，点它直接解锁播放，而不是关掉
+      if (this.bgmOn && this.enabled && !this.unlocked) {
+        this.tryPlayBgm();
+        return;
+      }
       this.bgmOn = !this.bgmOn;
       localStorage.setItem('bc_bgm', this.bgmOn ? '1' : '0');
       if (this.bgmOn) this.playBgm(this.bgmSrc || 'bg.mp3');
@@ -100,7 +160,11 @@
     syncButtons() {
       $('#btn-sound').textContent = this.enabled ? '🔊' : '🔇';
       const pill = $('#bgm-toggle');
-      pill.textContent = this.bgmOn ? '🎵 BGM' : '🔇 BGM';
+      const playing = this.unlocked && this.bgm && !this.bgm.paused;
+      pill.textContent = !this.bgmOn ? '🔇 BGM'
+        : !this.enabled ? '🔇 BGM'
+        : playing ? '🎵 BGM'
+        : '🎵 点我开音乐';
       pill.classList.toggle('on', this.bgmOn && this.enabled);
     },
   };
