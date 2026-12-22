@@ -293,10 +293,8 @@ function applyAction(game, playerId, msg) {
     case 'play_card':
       return playCard(game, player, msg.cardId, msg.targetId);
     case 'play_cards': {
-      // 预选多张牌后一次打出；若中途回合转移或产生挂起提示则停止。
-      // 出牌顺序：摸牌前的准备牌（洗牌/透视/预言/转向/交换/索要）→ 甩锅 → 结束回合的牌（跳过/抽底）。
-      // 甩锅会立即把回合交给被甩的人，所以先于跳过/抽底结算，保证“甩到谁就从谁开始”一定生效。
-      const ids = Array.isArray(msg.cardIds) ? msg.cardIds.slice(0, 12) : [];
+      // 一次只能出一张手牌：即使客户端传来多张，也只结算第一张。
+      const ids = Array.isArray(msg.cardIds) ? msg.cardIds.slice(0, 1) : [];
       const targets = msg.targets || {};
       const prep = [], blame = [], enders = [];
       for (const id of ids) {

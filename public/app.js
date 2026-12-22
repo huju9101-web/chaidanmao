@@ -776,7 +776,7 @@
     const ready = canAct && selectedIdx.size > 0;
     playBtn.disabled = !ready;
     playBtn.classList.toggle('ready', ready);
-    playBtn.textContent = selectedIdx.size > 1 ? ('出牌 ×' + selectedIdx.size) : '出牌';
+    playBtn.textContent = '出牌';
     $('#btn-draw').disabled = !canAct;
   }
 
@@ -788,14 +788,17 @@
     $('#btn-back-lobby').hidden = !(self && self.isHost);
   }
 
-  // ===== 出牌交互（预选多张 → 一次出牌）=====
+  // ===== 出牌交互（一次只选一张牌 → 出牌）=====
   function onCardClick(idx, cardId, state, el) {
     Sound.sfx('button', 0.6);
     const hand = $('#hand');
+    // 一次只能选一张手牌：点新牌时自动取消之前的选中
     if (selectedIdx.has(idx)) {
-      selectedIdx.delete(idx);
+      selectedIdx.clear();
       if (el) el.classList.remove('selected', 'pop');
     } else {
+      selectedIdx.clear();
+      Array.from(hand.children).forEach(c => c.classList.remove('selected', 'pop'));
       selectedIdx.add(idx);
       if (el) {
         el.classList.remove('pop');
@@ -810,7 +813,7 @@
     const ready = canAct && selectedIdx.size > 0;
     playBtn.disabled = !ready;
     playBtn.classList.toggle('ready', ready);
-    playBtn.textContent = selectedIdx.size > 1 ? ('出牌 ×' + selectedIdx.size) : '出牌';
+    playBtn.textContent = '出牌';
   }
 
   function confirmPlay(state) {
@@ -1049,7 +1052,7 @@
       log: [], pending: null,
     };
     gameState = demoState;
-    if (preselect) { selectedIdx.add(0); selectedIdx.add(2); }
+    if (preselect) { selectedIdx.add(0); }
     showView('game');
     try { renderGame(demoState); } catch (e) { console.error('demo render error', e); }
   }
