@@ -27,6 +27,7 @@
   const DEFAULT_AVATAR = 'assets/avatar-cat.png';
   const cardMeta = id => CARD_META[id] || { name: id, img: 'cards/back_no_shadow.png', color: '#888' };
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let lastReverseSfxAt = 0;     // 最近一次播放「转向」音效的时间，避免反转箭头时重复播
 
   // ===== 音效引擎 =====
   // 微信/iOS 内置浏览器会阻止异步回调里的 audio.play()，必须在用户手势的同步调用栈里
@@ -125,6 +126,7 @@
       this.sfx(prefix + i, 0.75, delay);
     },
     playEvent(sounds, gender) {
+      if (sounds.indexOf('reverse') >= 0) lastReverseSfxAt = Date.now();
       for (const name of sounds) {
         this.sfx(name, name === 'bomb' ? 1.0 : 0.85);
         if (name === 'defbomb') this.sfx('debomb', 0.7, 0.12);
@@ -387,6 +389,8 @@
   let pendingFly = null;         // 自己确认出牌时记录手牌落点 { cards:[{cardId,rect}], at }
   let bannerTimer = null;
   let deckSweepTimer = null;
+  let ringShownDir = null;       // 上次渲染时的出牌方向（用于识别箭头反转）
+  let ringShownPhase = null;
 
   // ---- 出牌动画辅助 ----
   function rectInStage(el) {
@@ -500,6 +504,16 @@
       playedEl.classList.remove('incoming');
     }
   }
+  // 环绕左右两堆牌的白色箭头环：亮起并加速扫过一圈（与视频一致）
+  function sweepDeckRing() {
+    const ring = $('#deck-arrows');
+    if (!ring) return;
+    ring.classList.remove('sweep');
+    void ring.offsetWidth;
+    ring.classList.add('sweep');
+    clearTimeout(deckSweepTimer);
+    deckSweepTimer = setTimeout(() => ring.classList.remove('sweep'), 1040);
+  }
   // 回合切换：头像金圈脉冲；轮到自己弹出“轮到你了”
   function pulseTurn(state) {
     const el = avatarElOf(state.turnId, state);
@@ -518,15 +532,7 @@
         clearTimeout(bannerTimer);
         bannerTimer = setTimeout(() => b.classList.remove('show'), 1500);
       }
-      // 围绕牌堆的白色箭头环亮起并加速扫过一圈（与视频一致）
-      const ring = $('#deck-arrows');
-      if (ring) {
-        ring.classList.remove('sweep');
-        void ring.offsetWidth;
-        ring.classList.add('sweep');
-        clearTimeout(deckSweepTimer);
-        deckSweepTimer = setTimeout(() => ring.classList.remove('sweep'), 1020);
-      }
+      sweepDeckRing();
     }
   }
 
@@ -656,7 +662,22 @@
 
   function renderTurnOrder(state) {
     const ring = $('#deck-arrows');
-    if (ring) ring.classList.toggle('ccw', state.direction === -1);
+    const dir = state.direction === -1 ? -1 : 1;
+    if (ring) {
+      ring.classList.toggle('ccw', dir === -1);
+      // 出牌方向反转（打出「转向」）：箭头反向旋转并响提示音
+      if (ringShownDir !== null && ringShownPhase === 'playing' && state.phase === 'playing' && ringShownDir !== dir) {
+        ring.classList.remove('sweep');
+        sweepDeckRing();
+        // 服务端刚广播过 reverse 音效则不重复播放（联机出牌时由 sfx 消息触发）
+        if (Date.now() - lastReverseSfxAt > 600) {
+          Sound.sfx('reverse', 0.9);
+          if (demoMode) Sound.voice('female', false, 0.2);
+        }
+      }
+    }
+    ringShownDir = dir;
+    ringShownPhase = state.phase || null;
     const box = $('#turn-order');
     box.innerHTML = '';
     const alive = state.players.filter(p => p.alive);
@@ -1007,6 +1028,8 @@
   function showDemoGame(preselect) {
     demoMode = true;
     selectedIdx.clear();
+    ringShownDir = null;
+    ringShownPhase = null;
     const bots = [
       { id: 'p1', name: '五味子', avatar: 'assets/bot-2.png', handCount: 5 },
       { id: 'p2', name: 'cen',    avatar: 'assets/bot-3.png', handCount: 4 },
@@ -1018,7 +1041,7 @@
       phase: 'playing', blocked: false, direction: 1, draws: 0,
       turnId: 'me', deckCount: 28, bombCount: 4, lastPlayed: 'skip',
       you: { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true,
-        hand: ['skip', 'swap', 'predict', 'favor', 'defuse'], isTurn: true },
+        hand: ['skip', 'reverse', 'predict', 'favor', 'defuse'], isTurn: true },
       players: [
         { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true, handCount: 5, isTurn: true },
         ...bots.map(b => ({ ...b, alive: true, isTurn: false })),
@@ -1040,6 +1063,8 @@
       return true;
     });
     state.lastPlayed = chosen[chosen.length - 1];
+    // 演示模式也模拟「转向」：反转出牌方向（箭头环反向旋转）
+    if (chosen.indexOf('reverse') >= 0) state.direction = -(state.direction || 1);
     // 模拟一条出牌日志，让出牌动画检测逻辑与真实联机一致
     state.log = state.log || [];
     state.log.push(state.you.name + ' 打出「' + cardMeta(state.lastPlayed).name + '」。');

@@ -314,16 +314,19 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   font-size: 11px; color: #fff;
 }
 
-/* 围绕牌堆旋转的白色发光箭头环 */
+/* 环绕左右两堆牌的白色发光箭头环（椭圆轨道 = 压扁的圆形轨道） */
 .deck-arrows {
-  position: absolute; left: -28px; top: -10px; width: 148px; height: 148px;
-  z-index: 5; pointer-events: none; opacity: .62;
+  position: absolute; left: 50%; top: 64px; width: 232px; height: 232px;
+  margin: -116px 0 0 -116px;
+  z-index: 6; pointer-events: none;
+  transform: scaleY(.72);
   transform-origin: 50% 50%;
   filter: drop-shadow(0 0 4px rgba(255,255,255,.6)) drop-shadow(0 0 10px rgba(186,255,240,.38));
 }
+.deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .58; }
 .deck-arrows svg {
   width: 100%; height: 100%; display: block; overflow: visible;
-  animation: deck-orbit 3.6s linear infinite;
+  animation: deck-orbit 4s linear infinite;
   transform-origin: 50% 50%;
 }
 .deck-arrows.ccw svg { animation-direction: reverse; }
@@ -331,10 +334,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   fill: none; stroke: rgba(244,255,251,.26); stroke-width: 2.5;
 }
 .deck-arrows .da-chev {
-  fill: none; stroke: #f4fffb; stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: #f4fffb; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round;
 }
 .deck-arrows .da-trail {
-  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 8; stroke-linecap: round;
+  fill: none; stroke: rgba(244,255,251,.15); stroke-width: 10; stroke-linecap: round;
 }
 .deck-arrows .da-trail-near { stroke: rgba(244,255,251,.32); }
 @keyframes deck-orbit {
@@ -342,13 +345,13 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   to { transform: rotate(360deg); }
 }
 /* “轮到你”时像视频那样：亮起、加速扫过并淡出 */
-.deck-arrows.sweep { animation: deck-sweep 1s cubic-bezier(.2,.7,.3,1); }
-.deck-arrows.sweep svg { animation-duration: 1.05s; }
+.deck-arrows.sweep .da-pulse { animation: deck-sweep 1s cubic-bezier(.2,.7,.3,1); }
+.deck-arrows.sweep svg { animation-duration: 1.1s; }
 @keyframes deck-sweep {
   0% { opacity: .18; transform: scale(.82); }
-  16% { opacity: 1; transform: scale(1.09); }
-  62% { opacity: 1; transform: scale(1.09); }
-  100% { opacity: .62; transform: scale(1); }
+  16% { opacity: 1; transform: scale(1.08); }
+  62% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: .58; transform: scale(1); }
 }
 .turn-order {
   position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
@@ -521,5 +524,5 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   .card.select-mode { margin-left: -14px; }
   .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 84px; height: 118px; }
   .deck-stack::before, .deck-stack::after { height: 118px; }
-  .deck-arrows { left: -32px; top: -15px; }
+  .deck-arrows { top: 59px; transform: scaleY(.69); }
 }
