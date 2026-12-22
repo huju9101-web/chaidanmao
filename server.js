@@ -136,7 +136,6 @@ function handleBackToLobby(ws) {
   const conn = connections.get(ws);
   const room = rooms.get(conn.roomCode);
   if (!room) throw new Error('房间不存在');
-  if (room.hostId !== conn.playerId) throw new Error('只有房主能操作');
   room.game = null;
   broadcastRoomState(room);
 }
@@ -258,6 +257,7 @@ wss.on('connection', ws => {
         case 'chat': return handleChat(ws, msg);
         case 'update_avatar': return handleAvatar(ws, msg);
         case 'play_card':
+        case 'play_cards':
         case 'draw_card':
         case 'give_card':
         case 'place_bomb':

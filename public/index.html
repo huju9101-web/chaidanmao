@@ -84,36 +84,63 @@
     </section>
 
     <!-- 对局 -->
-    <section id="view-game" class="view" hidden>
-      <div class="game-top">
-        <div class="turn-info">
-          <span id="turn-name"></span>的回合
-          <span id="turn-draws"></span>
-          <span id="turn-direction"></span>
+    <section id="view-game" class="view game-view" hidden>
+      <div class="game-stage" id="game-stage">
+        <button id="btn-game-back" class="back-btn" title="返回大厅">➜</button>
+        <div class="top-tools game-tools">
+          <button id="btn-game-chat" class="icon-btn" title="聊天">💬</button>
+          <button id="btn-sound-game" class="icon-btn" title="音效开关">🔊</button>
         </div>
-        <div class="deck-info">
-          牌堆 <strong id="deck-count"></strong> 张
-          · 弃牌顶 <span id="discard-top"></span>
-          <button id="btn-game-chat" class="btn btn-mini">💬 聊天</button>
+
+        <div class="arc-line"></div>
+        <ul id="opponents" class="arc-players"></ul>
+
+        <!-- 左侧炸弹概率仪表 -->
+        <div class="bomb-meter">
+          <div class="bomb-pct" id="bomb-pct">0%</div>
+          <svg class="bomb-gauge" viewBox="0 0 100 56" aria-hidden="true">
+            <path d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#3a216e" stroke-width="13" stroke-linecap="round" />
+            <path id="bomb-gauge-fill" d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="#ff5b6b" stroke-width="13" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="132" />
+          </svg>
+          <div class="bomb-cat"><img src="assets/avatar-cat.png" alt="" /></div>
+          <svg class="bomb-wire" viewBox="0 0 70 60" aria-hidden="true">
+            <path d="M6 6 C 6 44, 38 58, 66 52" fill="none" stroke="#ffe08a" stroke-width="3" stroke-linecap="round" />
+          </svg>
         </div>
+
+        <!-- 中间两块牌区 -->
+        <div class="deck-row">
+          <div class="deck-stack">
+            <img class="deck-back" src="cards/back.png" alt="牌堆" />
+            <div class="deck-left" id="deck-left">剩 0 张</div>
+          </div>
+          <div class="play-zone" id="play-zone">
+            <span class="play-zone-ph">出牌区</span>
+            <img id="played-card" class="played-card" alt="" hidden />
+          </div>
+        </div>
+
+        <!-- 左下自己头像 + 黄色倒计时环 -->
+        <div class="me-seat" id="me-seat">
+          <svg class="timer-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="timer-track" cx="50" cy="50" r="45" />
+            <circle class="timer-ring" id="timer-ring" cx="50" cy="50" r="45" />
+          </svg>
+          <img class="me-avatar" id="me-avatar" src="assets/avatar-cat.png" alt="" />
+          <div class="me-name" id="me-name"></div>
+        </div>
+
+        <!-- 底部淡淡的出牌顺序带箭头 -->
+        <div class="turn-order" id="turn-order"></div>
       </div>
 
-      <div class="table-area">
-        <ul id="opponents" class="opponents"></ul>
-        <div class="deck-visual">
-          <img class="deck-back" src="cards/back.png" alt="牌堆" />
-          <div class="deck-count-badge" id="deck-count-badge"></div>
-          <img id="discard-card" class="discard-card" src="cards/back_no_shadow.png" alt="弃牌" />
+      <div class="hand-dock">
+        <div class="actions" id="game-actions">
+          <button id="btn-draw" class="btn btn-draw">摸牌</button>
+          <button id="btn-play" class="btn btn-play" disabled>出牌</button>
         </div>
-        <div class="log" id="log"></div>
-      </div>
-
-      <div class="my-area">
-        <div class="my-tag" id="my-tag"></div>
         <div id="hand" class="hand"></div>
-        <div class="actions">
-          <button id="btn-draw" class="btn btn-primary">摸牌</button>
-        </div>
+        <div id="hand-empty" class="hand-empty" hidden>没有手牌 <span>请摸牌</span></div>
       </div>
     </section>
   </main>

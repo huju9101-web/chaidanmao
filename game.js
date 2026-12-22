@@ -64,6 +64,7 @@ function createGame(playerList) {
     draws: 0,       // 当前玩家剩余的甩锅摸牌义务（0 = 普通单张摸牌）
     log: [],
     winner: null,   // {id,name} 或 null（平局）
+    lastPlayed: null, // 桌面上最新打出的牌（出牌区显示）
     pendingPrompt: null, // { playerId, type, fromPlayerId? }
   };
 
@@ -196,6 +197,7 @@ function playCard(game, player, cardId, targetId) {
   if (cardId === 'defuse' || cardId === 'bomb') throw new Error('这张牌不能主动打出');
   player.hand.splice(idx, 1);
   game.discard.push(cardId);
+  game.lastPlayed = cardId;
 
   // 需要目标的牌
   if (TARGET_CARDS.has(cardId)) {
@@ -288,6 +290,20 @@ function applyAction(game, playerId, msg) {
       return {};
     case 'play_card':
       return playCard(game, player, msg.cardId, msg.targetId);
+    case 'play_cards': {
+      // 预选多张牌后一次打出；若中途回合转移或产生挂起提示则停止
+      const ids = Array.isArray(msg.cardIds) ? msg.cardIds.slice(0, 12) : [];
+      const targets = msg.targets || {};
+      let reveal = null;
+      for (const cardId of ids) {
+        if (game.pendingPrompt || game.phase !== 'playing') break;
+        if (game.players[game.turn].id !== playerId) break;
+        if (player.hand.indexOf(cardId) < 0) continue;
+        const r = playCard(game, player, cardId, targets[cardId]);
+        if (r && r.reveal) reveal = r.reveal;
+      }
+      return reveal ? { reveal } : {};
+    }
     default:
       throw new Error('未知操作');
   }
@@ -304,6 +320,8 @@ function publicState(game, playerId) {
     draws: game.draws,
     turnId: currentPlayer(game) ? currentPlayer(game).id : null,
     deckCount: game.deck.length,
+    bombCount: game.deck.filter(c => c === 'bomb').length,
+    lastPlayed: game.lastPlayed,
     discardTop: game.discard.length ? game.discard[game.discard.length - 1] : null,
     log: game.log.slice(-40),
     winnerName: game.winner ? game.winner.name : null,

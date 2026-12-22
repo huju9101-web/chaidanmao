@@ -159,6 +159,7 @@
     },
     syncButtons() {
       $('#btn-sound').textContent = this.enabled ? '🔊' : '🔇';
+      $('#btn-sound-game').textContent = this.enabled ? '🔊' : '🔇';
       const pill = $('#bgm-toggle');
       const playing = this.unlocked && this.bgm && !this.bgm.paused;
       pill.textContent = !this.bgmOn ? '🔇 BGM'
@@ -184,6 +185,7 @@
   // ===== 基础 UI =====
   function showView(name) {
     ['home', 'lobby', 'game'].forEach(v => { $('#view-' + v).hidden = v !== name; });
+    document.body.classList.toggle('in-game', name === 'game');
     if (name === 'game') Sound.playBgm('bgm.mp3');
     else Sound.playBgm('bg.mp3');
   }
@@ -372,20 +374,69 @@
     $('#btn-start').disabled = room.players.length < 2;
   }
 
-  function renderGame(state) {
-    const turnName = state.players.find(p => p.id === state.turnId);
-    $('#turn-name').textContent = turnName ? turnName.name : '—';
-    $('#turn-draws').textContent = state.draws > 0 ? ('还需摸 ' + state.draws + ' 张') : '';
-    $('#turn-direction').textContent = state.direction === 1 ? '顺时针' : '逆时针';
-    $('#deck-count').textContent = state.deckCount;
-    $('#deck-count-badge').textContent = '× ' + state.deckCount;
-    const dt = state.discardTop ? cardMeta(state.discardTop) : null;
-    $('#discard-top').textContent = dt ? dt.name : '空';
-    $('#discard-card').src = dt ? dt.img : 'cards/back_no_shadow.png';
+  let selectedIdx = new Set();   // 预选的手牌下标
+  let turnTimer = null;
+  let turnTimerKey = '';
 
-    renderOpponents(state);
-    renderLog(state);
-    renderHand(state);
+  function renderGame(state) {
+    const canAct = state.you.isTurn && state.you.alive && !state.blocked;
+    if (!canAct) selectedIdx.clear();
+
+    // 弧形对手头像
+    const ul = $('#opponents');
+    ul.innerHTML = '';
+    const others = state.players.filter(p => p.id !== state.you.id);
+    const n = others.length;
+    others.forEach((p, i) => {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const x = 16 + 68 * t;                    // 横向 16% ~ 84%
+      const y = 22 + 8 * Math.pow(2 * t - 1, 2); // 两端略低、中间略高
+      const li = document.createElement('li');
+      li.className = 'arc-player' + (p.alive ? '' : ' dead') + (p.isTurn ? ' turn' : '');
+      li.style.left = x + '%';
+      li.style.top = y + '%';
+      li.innerHTML =
+        '<img class="seat-avatar" src="' + (p.avatar || DEFAULT_AVATAR) + '" alt="" />' +
+        '<span class="seat-name">' + escapeHtml(p.name) + '</span>' +
+        '<span class="seat-count">' + (p.alive ? p.handCount : '离开') + '</span>';
+      ul.appendChild(li);
+    });
+
+    // 炸弹概率仪表
+    const pct = state.deckCount > 0 ? Math.round((state.bombCount || 0) / state.deckCount * 100) : 0;
+    $('#bomb-pct').textContent = pct + '%';
+    const fill = $('#bomb-gauge-fill');
+    fill.setAttribute('stroke-dashoffset', (132 * (1 - pct / 100)).toFixed(1));
+    fill.setAttribute('stroke', pct >= 25 ? '#ff4d5e' : pct >= 15 ? '#ff9b3d' : '#2fd8b0');
+
+    // 牌堆与出牌区
+    $('#deck-left').textContent = '剩 ' + state.deckCount + ' 张';
+    const playZone = $('#play-zone');
+    const playedCard = $('#played-card');
+    if (state.lastPlayed) {
+      const meta = cardMeta(state.lastPlayed);
+      playedCard.src = meta.img;
+      playedCard.alt = meta.name;
+      playedCard.hidden = false;
+      playZone.querySelector('.play-zone-ph').hidden = true;
+    } else {
+      playedCard.hidden = true;
+      playZone.querySelector('.play-zone-ph').hidden = false;
+    }
+
+    // 自己头像与倒计时环
+    const av = state.you.avatar || profile.avatar || DEFAULT_AVATAR;
+    $('#me-avatar').src = av;
+    $('#me-name').textContent = state.you.name;
+    $('#me-seat').classList.toggle('dead', !state.you.alive);
+    startTurnTimer(state, canAct);
+
+    // 底部淡淡的出牌顺序
+    renderTurnOrder(state);
+
+    // 手牌与操作按钮
+    renderHand(state, canAct);
+    $('#game-actions').hidden = !canAct;
 
     if (state.phase === 'ended') showResult(state);
     else $('#result-overlay').hidden = true;
@@ -393,54 +444,83 @@
     if (state.pending) showPending(state);
   }
 
-  function renderOpponents(state) {
-    const ul = $('#opponents');
-    ul.innerHTML = '';
-    for (const p of state.players) {
-      if (p.id === state.you.id) continue;
-      const li = document.createElement('li');
-      li.className = (p.alive ? '' : 'dead ') + (p.isTurn ? 'turn' : '');
-      li.innerHTML =
-        '<img class="p-avatar" src="' + (p.avatar || DEFAULT_AVATAR) + '" alt="" />' +
-        '<span class="p-name">' + escapeHtml(p.name) + '</span>' +
-        '<span class="count">' + p.handCount + ' 张</span>';
-      ul.appendChild(li);
+  function renderTurnOrder(state) {
+    const box = $('#turn-order');
+    box.innerHTML = '';
+    const alive = state.players.filter(p => p.alive);
+    const startIdx = alive.findIndex(p => p.id === state.turnId);
+    if (startIdx < 0 || !alive.length) return;
+    const seq = [];
+    for (let k = 0; k < alive.length; k++) {
+      const idx = (startIdx + k * state.direction + alive.length * 4) % alive.length;
+      seq.push(alive[idx]);
     }
+    seq.forEach((p, i) => {
+      if (i > 0) {
+        const a = document.createElement('span');
+        a.className = 'to-arrow';
+        a.textContent = state.direction === 1 ? '➜' : '⬅';
+        box.appendChild(a);
+      }
+      const s = document.createElement('span');
+      s.textContent = p.name;
+      if (p.id === state.you.id) s.className = 'to-me';
+      box.appendChild(s);
+    });
   }
 
-  function renderLog(state) {
-    const log = $('#log');
-    log.innerHTML = '';
-    for (const line of state.log) {
-      const d = document.createElement('div');
-      d.textContent = line;
-      log.appendChild(d);
+  // 有拆除牌时出牌时间 20 秒，没有拆除牌时 5 秒
+  function startTurnTimer(state, canAct) {
+    const key = state.turnId + '|' + state.draws + '|' + state.deckCount + '|' + state.you.hand.length + '|' + canAct;
+    const ring = $('#timer-ring');
+    const seconds = state.you.hand.includes('defuse') ? 20 : 5;
+    const CIRC = 283;
+    if (!canAct) {
+      clearInterval(turnTimer); turnTimer = null; turnTimerKey = '';
+      ring.style.strokeDashoffset = CIRC;
+      return;
     }
-    log.scrollTop = log.scrollHeight;
+    if (key === turnTimerKey) return;
+    clearInterval(turnTimer);
+    turnTimerKey = key;
+    const start = Date.now();
+    const total = seconds * 1000;
+    const tick = () => {
+      const left = Math.max(0, 1 - (Date.now() - start) / total);
+      ring.style.strokeDashoffset = (CIRC * (1 - left)).toFixed(1);
+      if (left <= 0) clearInterval(turnTimer);
+    };
+    tick();
+    turnTimer = setInterval(tick, 100);
   }
 
-  function renderHand(state) {
-    const canAct = state.you.isTurn && state.you.alive && !state.blocked;
+  function renderHand(state, canAct) {
     const hand = $('#hand');
+    const empty = $('#hand-empty');
     hand.innerHTML = '';
-    for (const cardId of state.you.hand) {
+    const cards = state.you.hand;
+    // 预选模式：有选中牌时展开间距
+    hand.classList.toggle('select-mode', selectedIdx.size > 0);
+    empty.hidden = cards.length > 0;
+    cards.forEach((cardId, idx) => {
       const meta = cardMeta(cardId);
       const el = document.createElement('div');
       el.className = 'card';
       el.title = meta.name;
       el.innerHTML = '<img src="' + meta.img + '" alt="' + meta.name + '" />';
       const playable = canAct && cardId !== 'defuse' && cardId !== 'bomb';
-      if (playable) el.onclick = () => onCardClick(cardId, state);
+      if (playable) el.onclick = () => onCardClick(idx, cardId, state);
       else el.classList.add('disabled');
+      if (selectedIdx.has(idx)) el.classList.add('selected');
+      el.style.zIndex = String(2 + idx);
       hand.appendChild(el);
-    }
-    const av = state.you.avatar || profile.avatar || DEFAULT_AVATAR;
-    $('#my-tag').innerHTML =
-      '<img class="p-avatar" style="width:28px;height:28px;" src="' + av + '" alt="" />' +
-      escapeHtml(state.you.name) + '<span class="me">（我）</span>' +
-      (state.you.alive ? '' : '<span class="me" style="color:var(--red)">已出局</span>');
-    $('#my-tag').classList.toggle('dead', !state.you.alive);
-    $('#btn-draw').disabled = !(state.you.isTurn && state.you.alive && !state.blocked);
+    });
+    const playBtn = $('#btn-play');
+    const ready = canAct && selectedIdx.size > 0;
+    playBtn.disabled = !ready;
+    playBtn.classList.toggle('ready', ready);
+    playBtn.textContent = selectedIdx.size > 1 ? ('出牌 ×' + selectedIdx.size) : '出牌';
+    $('#btn-draw').disabled = !canAct;
   }
 
   function showResult(state) {
@@ -451,16 +531,33 @@
     $('#btn-back-lobby').hidden = !(self && self.isHost);
   }
 
-  // ===== 出牌交互 =====
-  function onCardClick(cardId, state) {
+  // ===== 出牌交互（预选多张 → 一次出牌）=====
+  function onCardClick(idx, cardId, state) {
     Sound.sfx('button', 0.6);
-    const sfx = CARD_SFX[cardId];
-    if (sfx) Sound.sfx(sfx, 0.75);
-    if (TARGET_CARDS.includes(cardId)) openTargetModal(cardId, state);
-    else send({ type: 'play_card', cardId });
+    if (selectedIdx.has(idx)) selectedIdx.delete(idx);
+    else selectedIdx.add(idx);
+    renderHand(state, state.you.isTurn && state.you.alive && !state.blocked);
   }
 
-  function openTargetModal(cardId, state) {
+  function confirmPlay(state) {
+    const chosen = [...selectedIdx].sort((a, b) => a - b).map(i => state.you.hand[i]);
+    if (!chosen.length) return;
+    const targets = {};
+    const needTarget = chosen.filter(c => TARGET_CARDS.includes(c));
+    let step = 0;
+    const next = () => {
+      if (step >= needTarget.length) {
+        selectedIdx.clear();
+        send({ type: 'play_cards', cardIds: chosen, targets });
+        return;
+      }
+      const cardId = needTarget[step++];
+      openTargetModal(cardId, state, targetId => { targets[cardId] = targetId; next(); });
+    };
+    next();
+  }
+
+  function openTargetModal(cardId, state, onPick) {
     const meta = cardMeta(cardId);
     const body = document.createElement('div');
     body.className = 'choice-list';
@@ -472,7 +569,7 @@
       const b = document.createElement('button');
       b.className = 'choice';
       b.innerHTML = '<img class="p-avatar" style="display:inline-block;vertical-align:middle;width:28px;height:28px;margin-right:8px;" src="' + (t.avatar || DEFAULT_AVATAR) + '" alt="" />' + escapeHtml(t.name);
-      b.onclick = () => { send({ type: 'play_card', cardId, targetId: t.id }); closeModal(); };
+      b.onclick = () => { closeModal(); onPick(t.id); };
       body.appendChild(b);
     }
     openModal('选择「' + meta.name + '」的目标', body);
@@ -563,6 +660,7 @@
   // ===== 绑定 =====
   function bindButtons() {
     $('#btn-sound').onclick = () => Sound.toggleSound();
+    $('#btn-sound-game').onclick = () => Sound.toggleSound();
     $('#bgm-toggle').onclick = () => Sound.toggleBgm();
     $('#btn-rules').onclick = () => {
       const body = document.createElement('div');
@@ -596,6 +694,8 @@
     };
     $('#btn-start').onclick = () => { Sound.sfx('button'); send({ type: 'start_game' }); };
     $('#btn-draw').onclick = () => { Sound.sfx('button', 0.5); send({ type: 'draw_card' }); };
+    $('#btn-play').onclick = () => { if (gameState) confirmPlay(gameState); };
+    $('#btn-game-back').onclick = () => { if (self) send({ type: 'back_to_lobby' }); else showView('home'); };
     $('#btn-copy').onclick = copyLink;
     $('#btn-leave').onclick = () => { localStorage.removeItem('chaidanmao_session'); location.reload(); };
     $('#btn-rematch').onclick = () => { $('#result-overlay').hidden = true; send({ type: 'start_game' }); };
@@ -624,8 +724,34 @@
       $('#join-code').value = code;
       $('#nickname').focus();
     }
+    if (params.get('demo') === '1') {
+      showDemoGame();
+      return;
+    }
     showView('home');
     connect();
+  }
+
+  // 仅用于 ?demo=1 预览游戏页面，不参与真实联机
+  function showDemoGame() {
+    const cat = DEFAULT_AVATAR;
+    const demoState = {
+      phase: 'playing', blocked: false, direction: 1, draws: 0,
+      turnId: 'me', deckCount: 28, bombCount: 4, lastPlayed: 'skip',
+      you: { id: 'me', name: '帅', avatar: cat, alive: true,
+        hand: ['skip', 'exchange', 'predict', 'demand', 'defuse'], isTurn: true },
+      players: [
+        { id: 'me', name: '帅', avatar: cat, alive: true, handCount: 5, isTurn: true },
+        { id: 'p1', name: '五味子', avatar: cat, alive: true, handCount: 5, isTurn: false },
+        { id: 'p2', name: 'cen', avatar: cat, alive: true, handCount: 5, isTurn: false },
+        { id: 'p3', name: '小星.', avatar: cat, alive: true, handCount: 5, isTurn: false },
+        { id: 'p4', name: '忆昔', avatar: cat, alive: true, handCount: 5, isTurn: false },
+      ],
+      log: [], pending: null,
+    };
+    gameState = demoState;
+    renderGame(demoState);
+    showView('game');
   }
 
   init();

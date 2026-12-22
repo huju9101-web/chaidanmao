@@ -177,56 +177,208 @@ input:focus { outline: none; border-color: var(--teal); }
 .chat-drawer-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #ffe27a; }
 .chat-drawer .chat-messages { height: 220px; }
 
-/* 对局 */
-.game-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.turn-info { font-size: 14px; }
-#turn-name { color: var(--yellow); font-weight: 800; }
-#turn-draws { color: var(--red); font-weight: 700; margin-left: 6px; }
-#turn-direction { color: var(--muted); margin-left: 6px; font-size: 12px; }
-.deck-info { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.deck-info strong { color: #fff; }
-.table-area {
-  background: url('assets/desk-bg.png') center/cover no-repeat, var(--panel);
-  border: 1.5px solid var(--border); border-radius: 20px; padding: 12px;
-  display: flex; flex-direction: column; gap: 10px;
-}
-.opponents { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
-.opponents li {
-  background: rgba(30, 16, 68, .75); border: 1.5px solid var(--border); border-radius: 12px;
-  padding: 6px 10px; font-size: 12px; display: flex; align-items: center; gap: 7px;
-}
-.opponents li.dead { opacity: .45; text-decoration: line-through; }
-.opponents li.turn { border-color: var(--yellow); box-shadow: 0 0 10px rgba(255,217,90,.4); }
-.opponents .count { color: #7fe0ff; font-weight: 800; }
-.deck-visual { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 4px 0; }
-.deck-back, .discard-card { width: 62px; border-radius: 9px; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
-.deck-count-badge { font-size: 13px; color: var(--yellow); font-weight: 700; }
-.log {
-  background: rgba(18, 9, 40, .55); border-radius: 12px; padding: 8px 10px;
-  height: 96px; overflow-y: auto; font-size: 12px; color: var(--muted); line-height: 1.6;
-}
-.log div:last-child { color: #fff; }
+/* 对局：模仿原版弧形桌面 */
+body.in-game { overflow: hidden; }
+body.in-game .topbar { display: none; }
+body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
+.game-view { height: 100dvh; display: flex; flex-direction: column; position: relative; }
 
-.my-area {
-  margin-top: 10px; background: var(--panel); border: 1.5px solid var(--border);
-  border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+.game-stage {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, #6b4bc4 0%, #4c2e9e 52%, #2c1663 100%);
 }
-.my-tag { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.my-tag .me { color: var(--teal); font-size: 11px; }
-.my-tag.dead { color: var(--muted); }
-.hand { display: flex; flex-wrap: wrap; gap: 8px; min-height: 112px; }
+.game-stage::before {
+  content: ""; position: absolute; inset: 0;
+  background: url('assets/desk-bg.png') center/cover no-repeat; opacity: .28;
+}
+.back-btn {
+  position: absolute; left: 14px; top: 14px; z-index: 12;
+  width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.25);
+  background: linear-gradient(180deg, #a274ff, #7c4ce0);
+  box-shadow: 0 4px 12px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.35);
+  color: #fff; font-size: 22px; font-weight: 800; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transform: scaleX(-1);
+}
+.back-btn:active { transform: scaleX(-1) scale(.92); }
+.game-tools { position: absolute; right: 14px; top: 14px; z-index: 12; }
+.game-tools .icon-btn { background: rgba(20,10,44,.5); }
+
+/* 弧形桌沿与玩家头像 */
+.arc-line {
+  position: absolute; left: -6%; right: -6%; top: 16%; height: 40%;
+  border-top: 4px solid rgba(215, 180, 255, .55);
+  border-radius: 50% 50% 0 0 / 46% 46% 0 0;
+  box-shadow: 0 -2px 18px rgba(180, 130, 255, .35);
+  pointer-events: none;
+}
+.arc-players { list-style: none; position: absolute; inset: 0; z-index: 5; }
+.arc-player {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 74px;
+}
+.arc-player .seat-avatar {
+  width: 54px; height: 54px; border-radius: 50%; object-fit: cover;
+  border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+  background: #eee;
+}
+.arc-player.dead .seat-avatar { filter: grayscale(1) brightness(.6); }
+.arc-player.dead .seat-name { opacity: .55; }
+.arc-player .seat-name {
+  max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(28, 14, 62, .72); border-radius: 999px;
+  padding: 2px 9px; font-size: 11px; color: #fff;
+}
+.arc-player .seat-count {
+  min-width: 24px; height: 22px; padding: 0 5px; border-radius: 6px;
+  background: linear-gradient(180deg, #8d7cf5, #5b46c7);
+  border: 1.5px solid rgba(255,255,255,.4);
+  color: #fff; font-size: 12px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 5px rgba(0,0,0,.25);
+}
+.arc-player.dead .seat-count { opacity: .5; }
+.arc-player.turn .seat-avatar { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255,217,90,.65); }
+
+/* 炸弹概率仪表 */
+.bomb-meter {
+  position: absolute; left: 3%; top: 47%; z-index: 6;
+  width: 84px; height: 116px; display: flex; flex-direction: column; align-items: center;
+}
+.bomb-pct {
+  background: #fff; color: #e8402a; font-size: 14px; font-weight: 900;
+  padding: 1px 7px; border-radius: 6px; border: 2px solid #ffd0c8;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2); margin-bottom: -6px; z-index: 2;
+}
+.bomb-gauge { width: 76px; height: 44px; z-index: 1; }
+.bomb-cat {
+  position: absolute; left: 50%; top: 34px; transform: translateX(-50%);
+  width: 42px; height: 42px; border-radius: 50%; overflow: hidden;
+  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 2;
+}
+.bomb-cat img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.15); }
+.bomb-wire { position: absolute; left: 56px; top: 52px; width: 62px; height: 52px; z-index: 1; pointer-events: none; }
+
+/* 中间两块牌区 */
+.deck-row {
+  position: absolute; left: 24%; right: 8%; top: 43%; z-index: 6;
+  display: flex; align-items: flex-start; justify-content: center; gap: 16px;
+}
+.deck-stack { position: relative; width: 92px; flex-shrink: 0; }
+.deck-stack::before, .deck-stack::after {
+  content: ""; position: absolute; left: 0; top: 0; width: 92px; height: 128px;
+  border-radius: 12px; background: #f6b95e; box-shadow: 0 3px 8px rgba(0,0,0,.25);
+}
+.deck-stack::before { transform: translate(4px, 4px); background: #eaa347; }
+.deck-stack::after { transform: translate(2px, 2px); background: #f2ad51; }
+.deck-back {
+  position: relative; z-index: 2; width: 92px; height: 128px; border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.35); display: block;
+}
+.deck-left {
+  position: relative; z-index: 3; margin: -30px auto 0; width: fit-content;
+  background: #eaa24a; color: #5a2a00; font-size: 14px; font-weight: 900;
+  padding: 3px 10px; border-radius: 7px; border: 1.5px solid #ffd79a;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2);
+}
+.play-zone {
+  width: 92px; height: 128px; border-radius: 14px;
+  background: rgba(74, 44, 140, .55); border: 2px dashed rgba(205, 175, 255, .35);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 2px 12px rgba(0,0,0,.2);
+}
+.play-zone-ph { font-size: 15px; font-weight: 800; color: rgba(205, 175, 255, .6); letter-spacing: 1px; }
+.played-card { width: 92px; height: 128px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+
+/* 左下自己头像与黄色倒计时环 */
+.me-seat {
+  position: absolute; left: 3%; top: 61%; z-index: 7;
+  width: 82px; display: flex; flex-direction: column; align-items: center;
+}
+.timer-svg { position: absolute; left: 0; top: -4px; width: 82px; height: 82px; transform: rotate(-90deg); }
+.timer-track { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 6; }
+.timer-ring {
+  fill: none; stroke: #ffd23f; stroke-width: 6; stroke-linecap: round;
+  stroke-dasharray: 283; stroke-dashoffset: 283;
+  filter: drop-shadow(0 0 5px rgba(255,210,63,.7));
+  transition: stroke-dashoffset .2s linear;
+}
+.me-avatar {
+  width: 60px; height: 60px; border-radius: 50%; object-fit: cover;
+  border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.4); background: #eee;
+}
+.me-seat.dead .me-avatar { filter: grayscale(1) brightness(.6); }
+.me-name {
+  margin-top: 3px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(28, 14, 62, .72); border-radius: 999px; padding: 2px 10px;
+  font-size: 11px; color: #fff;
+}
+
+/* 底部淡淡的出牌顺序带箭头 */
+.turn-order {
+  position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
+  display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap;
+  color: rgba(226, 208, 255, .28); font-size: 11px; font-weight: 700; pointer-events: none;
+  padding: 0 14px; text-align: center;
+}
+.turn-order .to-arrow { font-size: 13px; opacity: .7; }
+.turn-order .to-me { color: rgba(255, 224, 138, .45); }
+
+/* 手牌区 */
+.hand-dock {
+  position: relative; z-index: 9; flex-shrink: 0;
+  padding: 6px 0 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.actions { display: flex; gap: 26px; justify-content: center; }
+.btn-draw, .btn-play {
+  min-width: 92px; padding: 8px 18px; border-radius: 12px; font-size: 16px; font-weight: 900;
+  letter-spacing: 1px; border: none; cursor: pointer;
+}
+.btn-draw {
+  background: linear-gradient(180deg, #ffd35e, #f09b1f);
+  color: #5a2a00; box-shadow: 0 4px 0 #b86209, 0 6px 12px rgba(0,0,0,.3);
+}
+.btn-play {
+  background: linear-gradient(180deg, #b7b7c2, #8e8e9b);
+  color: #5a5a66; box-shadow: 0 4px 0 #6b6b76, 0 6px 12px rgba(0,0,0,.25);
+}
+.btn-play.ready {
+  background: linear-gradient(180deg, #4ee6b8, #12a887);
+  color: #053b2f; box-shadow: 0 4px 0 #0b6e57, 0 6px 12px rgba(0,0,0,.3);
+}
+.btn-draw:disabled, .btn-play:disabled { opacity: .5; cursor: not-allowed; }
+.btn-draw:active:not(:disabled), .btn-play:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+
+.hand {
+  display: flex; justify-content: center; align-items: flex-end;
+  min-height: 132px; padding: 18px 12px 0; width: 100%;
+}
 .card {
-  width: 70px; height: 98px; border-radius: 10px; overflow: hidden;
-  background: #fff; cursor: pointer; position: relative;
-  box-shadow: 0 4px 10px rgba(0,0,0,.35); border: 2px solid transparent;
-  transition: transform .12s ease;
+  width: 80px; height: 114px; border-radius: 11px; overflow: hidden;
+  background: #fff; cursor: pointer; position: relative; flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.9);
+  transition: transform .16s ease, box-shadow .16s ease;
+  margin-left: -30px;
+  transform: rotate(-7deg) translateY(0);
 }
+.card:first-child { margin-left: 0; }
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.card:hover { transform: translateY(-5px); }
-.card.disabled { opacity: .55; cursor: not-allowed; filter: grayscale(.25); }
-.card.playing { border-color: var(--yellow); }
-.actions { display: flex; gap: 10px; }
-.actions .btn { flex: 1; }
+.card.disabled { cursor: not-allowed; filter: brightness(.85); }
+.card.selected {
+  transform: rotate(-2deg) translateY(-20px);
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 2px var(--yellow), 0 10px 20px rgba(0,0,0,.45);
+  z-index: 20;
+}
+.card.select-mode { margin-left: -14px; }
+.hand-empty {
+  border: 2px dashed rgba(205, 175, 255, .45); border-radius: 16px;
+  padding: 26px 46px; color: rgba(226, 208, 255, .55); font-size: 22px; font-weight: 800;
+  letter-spacing: 1px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: rgba(74, 44, 140, .28);
+}
+.hand-empty span { font-size: 13px; font-weight: 600; opacity: .75; }
 
 /* 弹层 */
 #result-overlay, #modal {
@@ -264,6 +416,9 @@ input:focus { outline: none; border-color: var(--teal); }
 .bgm-pill.on { color: var(--teal); border-color: var(--teal); }
 
 @media (max-width: 420px) {
-  .card { width: 60px; height: 86px; }
   .brand h1 { font-size: 20px; }
+  .card { width: 72px; height: 104px; margin-left: -28px; }
+  .card.select-mode { margin-left: -14px; }
+  .deck-stack::before, .deck-stack::after, .deck-back, .play-zone, .played-card { width: 84px; height: 118px; }
+  .deck-stack::before, .deck-stack::after { height: 118px; }
 }
