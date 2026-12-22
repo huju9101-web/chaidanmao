@@ -743,18 +743,21 @@
   function showDemoGame(preselect) {
     demoMode = true;
     selectedIdx.clear();
-    const cat = DEFAULT_AVATAR;
+    const bots = [
+      { id: 'p1', name: '五味子', avatar: 'assets/bot-2.png', handCount: 5 },
+      { id: 'p2', name: 'cen',    avatar: 'assets/bot-3.png', handCount: 4 },
+      { id: 'p3', name: '小星.',  avatar: 'assets/bot-4.png', handCount: 6 },
+      { id: 'p4', name: '忆昔',   avatar: 'assets/bot-5.png', handCount: 3 },
+      { id: 'p5', name: '橘座',   avatar: 'assets/bot-1.png', handCount: 5 },
+    ];
     const demoState = {
       phase: 'playing', blocked: false, direction: 1, draws: 0,
       turnId: 'me', deckCount: 28, bombCount: 4, lastPlayed: 'skip',
-      you: { id: 'me', name: '帅', avatar: cat, alive: true,
+      you: { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true,
         hand: ['skip', 'exchange', 'predict', 'demand', 'defuse'], isTurn: true },
       players: [
-        { id: 'me', name: '帅', avatar: cat, alive: true, handCount: 5, isTurn: true },
-        { id: 'p1', name: '五味子', avatar: cat, alive: true, handCount: 5, isTurn: false },
-        { id: 'p2', name: 'cen', avatar: cat, alive: true, handCount: 5, isTurn: false },
-        { id: 'p3', name: '小星.', avatar: cat, alive: true, handCount: 5, isTurn: false },
-        { id: 'p4', name: '忆昔', avatar: cat, alive: true, handCount: 5, isTurn: false },
+        { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true, handCount: 5, isTurn: true },
+        ...bots.map(b => ({ ...b, alive: true, isTurn: false })),
       ],
       log: [], pending: null,
     };
