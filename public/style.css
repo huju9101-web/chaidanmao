@@ -322,7 +322,7 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   transform-origin: 50% 50%;
   filter: drop-shadow(0 0 5px rgba(255,255,255,.6)) drop-shadow(0 0 12px rgba(186,255,240,.38));
 }
-.deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .58; }
+.deck-arrows .da-pulse { width: 100%; height: 100%; opacity: .68; }
 .deck-arrows .da-mirror { width: 100%; height: 100%; }
 /* 反向旋转时：镜像整个环——轨道方向、箭头朝向和拖尾一起反向 */
 .deck-arrows.ccw .da-mirror { transform: scaleX(-1); }
@@ -335,12 +335,12 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
   fill: none; stroke: rgba(244,255,251,.26); stroke-width: 3;
 }
 .deck-arrows .da-chev {
-  fill: none; stroke: #f4fffb; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: #f4fffb; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round;
 }
 /* 两组箭头：第一个最亮，后面两个逐级变淡 */
 .deck-arrows .da-a1 { opacity: 1; }
-.deck-arrows .da-a2 { opacity: .52; }
-.deck-arrows .da-a3 { opacity: .26; }
+.deck-arrows .da-a2 { opacity: .64; }
+.deck-arrows .da-a3 { opacity: .38; }
 @keyframes deck-orbit {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -349,10 +349,10 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 .deck-arrows.sweep .da-pulse { animation: deck-sweep 1s cubic-bezier(.2,.7,.3,1); }
 .deck-arrows.sweep svg { animation-duration: 1.1s; }
 @keyframes deck-sweep {
-  0% { opacity: .18; transform: scale(.82); }
+  0% { opacity: .22; transform: scale(.82); }
   16% { opacity: 1; transform: scale(1.08); }
   62% { opacity: 1; transform: scale(1.08); }
-  100% { opacity: .58; transform: scale(1); }
+  100% { opacity: .68; transform: scale(1); }
 }
 .turn-order {
   position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3;
