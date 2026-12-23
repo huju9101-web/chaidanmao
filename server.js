@@ -174,13 +174,12 @@ function handleAvatar(ws, msg) {
   if (room.game) broadcastGameState(room);
 }
 
-// 根据本次操作新增的日志推断要播放的音效
+// 根据本次操作新增的日志推断要播放的全局音效（胜负音效在 handleGameAction 里按玩家单独下发）
 function soundsFromLogs(logs) {
   const sounds = [];
   for (const line of logs) {
-    if (line.includes('摸到炸弹，用「拆除」化解')) sounds.push('defbomb');
-    else if (line.includes('摸到炸弹且无「拆除」')) sounds.push('bomb');
-    else if (line.includes('获胜') || line.includes('平局')) sounds.push('gameover');
+    if (line.includes('摸到炸弹，用「拆除」化解')) { sounds.push('get_bomb', 'defbomb'); }
+    else if (line.includes('摸到炸弹且无「拆除」')) sounds.push('get_bomb', 'bomb');
     else if (line.includes('打出「跳过」')) sounds.push('skip');
     else if (line.includes('打出「转向」')) sounds.push('reverse');
     else if (line.includes('打出「透视」')) sounds.push('perspect');
@@ -189,7 +188,8 @@ function soundsFromLogs(logs) {
     else if (line.includes('打出「甩锅')) sounds.push('be_transfer');
     else if (line.includes('索要一张牌')) sounds.push('be_transfer');
     else if (line.includes('交给')) sounds.push('take_card');
-    else if (line.includes('打出「') || line.includes('摸到「')) sounds.push('take_card');
+    else if (line.includes('摸到「')) sounds.push('take_card', 'Prefab_FlipCard_open_normal');
+    else if (line.includes('打出「')) sounds.push('take_card');
   }
   return [...new Set(sounds)];
 }
@@ -203,9 +203,19 @@ function handleGameAction(ws, msg) {
   const actor = room.game.players.find(p => p.id === conn.playerId);
   const result = applyAction(room.game, conn.playerId, msg);
   if (result && result.reveal) send(ws, { type: 'reveal', kind: result.reveal.kind, data: result.reveal.data });
-  const sounds = soundsFromLogs(room.game.log.slice(beforeLen));
-  if (sounds.length) {
-    broadcastRoom(room, { type: 'sfx', sounds, actorGender: actor ? actor.gender : 'male' });
+
+  // 全局音效广播给所有人；胜负音效按玩家视角单独下发（胜者听胜利、出局者/平局听失败）
+  const globalSounds = soundsFromLogs(room.game.log.slice(beforeLen));
+  const ended = room.game.phase === 'ended';
+  for (const p of room.players) {
+    const sounds = globalSounds.slice();
+    if (ended) {
+      if (room.game.winner && room.game.winner.id === p.id) sounds.push('gameover');
+      else sounds.push('fail');
+    }
+    if (sounds.length) {
+      send(p.ws, { type: 'sfx', sounds: [...new Set(sounds)], actorGender: actor ? actor.gender : 'male' });
+    }
   }
   broadcastGameState(room);
 }

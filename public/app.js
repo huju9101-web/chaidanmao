@@ -129,13 +129,22 @@
     },
     playEvent(sounds, gender) {
       if (sounds.indexOf('reverse') >= 0) lastReverseSfxAt = Date.now();
+      // 「摸到炸弹」先用 get_bomb 长音做揭示，拆解/爆炸/出局音效随后错开播放
+      const reveal = sounds.indexOf('get_bomb') >= 0;
       for (const name of sounds) {
-        this.sfx(name, name === 'bomb' ? 1.0 : 0.85);
-        if (name === 'defbomb') this.sfx('debomb', 0.7, 0.12);
+        if (name === 'get_bomb') { this.sfx('get_bomb', 1.0, 0); continue; }
+        let d = 0;
+        if (reveal) {
+          if (name === 'defbomb') d = 0.9;
+          else if (name === 'bomb') d = 1.4;
+          else if (name === 'fail') d = 2.2;
+        }
+        this.sfx(name, name === 'bomb' ? 1.0 : 0.85, d);
+        if (name === 'defbomb') this.sfx('debomb', 0.7, d + 0.12);
       }
-      // 角色语音：甩锅/索要时播放「被使用」，其余播放「使用」
+      // 角色语音：甩锅/索要时播放「被使用」，其余播放「使用」；揭示/爆炸/胜负不播语音
       const main = sounds[0];
-      if (main && main !== 'gameover' && main !== 'bomb') {
+      if (main && main !== 'gameover' && main !== 'bomb' && main !== 'get_bomb' && main !== 'fail') {
         this.voice(gender, main === 'be_transfer', 0.2);
       }
     },
@@ -1546,7 +1555,7 @@
       state.log.push(state.you.name + ' 摸到「' + cardMeta(card).name + '」。');
     }
     if (me) me.handCount = hand.length;
-    Sound.playEvent([isBomb ? 'defbomb' : 'take_card'], 'female');
+    Sound.playEvent(isBomb ? ['get_bomb', 'defbomb'] : ['take_card'], 'female');
     suppressTurnFx = true;
     try { renderGame(state); } finally { suppressTurnFx = false; }
   }
