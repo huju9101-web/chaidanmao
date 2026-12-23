@@ -750,41 +750,54 @@
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 1320);
   }
 
-  /* ======================= 9. 洗牌 ======================= */
+  /* ======================= 9. 洗牌 =======================
+     App clip "xp"（1.033s）：牌堆本体弹跳放大（scale 1→1.2、上跳后回落），
+     顶牌 cards/CardMidle 快速翻牌 3 次（下移缩至 0.9 淡出 → 弹回可见）。 */
   function fxShuffle() {
     const deckEl = document.querySelector('#deck-row .deck-stack');
     const c = elCenter(deckEl);
     if (!c) return;
     const g = group();
+    const DUR = 1033;
+
+    // 1) 牌堆本体弹跳放大（App "xp" 的 DrawDeck 节点 scale/position 曲线）
     if (deckEl) {
-      deckEl.classList.remove('fx-wiggle');
-      void deckEl.offsetWidth;
-      deckEl.classList.add('fx-wiggle');
-      setTimeout(() => deckEl.classList.remove('fx-wiggle'), 490);
+      const rise = Math.max(12, c.h * 0.25);
+      anim(deckEl, [
+        { transform: 'translateY(0) scale(1)', offset: 0 },
+        { transform: 'translateY(' + (-rise).toFixed(1) + 'px) scale(1.2)', offset: 0.08 },
+        { transform: 'translateY(' + (-rise).toFixed(1) + 'px) scale(1.2)', offset: 0.92 },
+        { transform: 'translateY(0) scale(1)', offset: 1 },
+      ], { duration: DUR, easing: 'ease-out' });
     }
-    for (let i = 0; i < 2; i++) {
-      const dir = i ? 1 : -1;
-      const el = cardEl('cards/back.png', 48, 66, 'fx-glow');
-      g.appendChild(el);
-      const x0 = c.x - 24, y0 = c.y - 33;
-      anim(el, [
-        { transform: 'translate(' + x0.toFixed(1) + 'px,' + y0.toFixed(1) + 'px) rotate(0deg)', opacity: 0, offset: 0 },
-        { transform: 'translate(' + (x0 + dir * 64).toFixed(1) + 'px,' + (y0 - 46).toFixed(1) + 'px) rotate(' + (dir * 30) + 'deg)', opacity: 1, offset: 0.3 },
-        { transform: 'translate(' + (x0 - dir * 58).toFixed(1) + 'px,' + (y0 - 30).toFixed(1) + 'px) rotate(' + (-dir * 24) + 'deg)', opacity: 1, offset: 0.65 },
-        { transform: 'translate(' + x0.toFixed(1) + 'px,' + y0.toFixed(1) + 'px) rotate(0deg)', opacity: 0, offset: 1 },
-      ], { duration: 620, delay: i * 70, easing: 'cubic-bezier(.35,.15,.35,1)' });
-    }
-    for (let i = 0; i < 5; i++) {
-      const ang = -Math.PI / 2 + (i - 2) * 0.5;
-      const d = box(c.x, c.y - 8, 10, 10, '<div class="fx-spark"></div>');
-      g.appendChild(d);
-      anim(d.firstElementChild, [
-        { transform: 'translate(0,0) scale(.3)', opacity: 0, offset: 0 },
-        { transform: 'translate(' + (Math.cos(ang) * 54).toFixed(0) + 'px,' + (Math.sin(ang) * 46).toFixed(0) + 'px) scale(1)', opacity: 1, offset: 0.5 },
-        { transform: 'translate(' + (Math.cos(ang) * 70).toFixed(0) + 'px,' + (Math.sin(ang) * 58).toFixed(0) + 'px) scale(.2)', opacity: 0, offset: 1 },
-      ], { duration: 480, delay: 120 + i * 35, easing: 'ease-out' });
-    }
-    setTimeout(() => { try { g.remove(); } catch (e) {} }, 960);
+
+    // 2) 顶牌三连翻（App "xp" 的 cards/CardMidle：下移→淡出→弹回，重复 3 次）
+    const card = cardEl('cards/back.png', 48, 66, 'fx-glow');
+    card.style.left = (c.x - 24).toFixed(1) + 'px';
+    card.style.top = (c.y - 33).toFixed(1) + 'px';
+    g.appendChild(card);
+    const DROP = 34; // Cocos -88 的下落，按牌高缩放
+    const kf = [{ transform: 'translateY(0) scale(1)', opacity: 1, offset: 0 }];
+    // 三次翻牌的下落/淡出/弹回时刻（App 原始帧 0.1667~0.9 → offset = 帧/1.0333）
+    const P = [
+      { down: 0.161, fade: 0.177, back: 0.371 },
+      { down: 0.468, fade: 0.484, back: 0.677 },
+      { down: 0.774, fade: 0.790, back: 0.871 },
+    ];
+    P.forEach((p, i) => {
+      kf.push({ transform: 'translateY(' + DROP + 'px) scale(.9)', opacity: 1, offset: p.down });
+      kf.push({ transform: 'translateY(' + DROP + 'px) scale(.9)', opacity: 0, offset: p.fade });
+      kf.push({ transform: 'translateY(' + DROP + 'px) scale(.9)', opacity: 0, offset: p.back - 0.02 });
+      kf.push({ transform: 'translateY(0) scale(1)', opacity: 1, offset: p.back });
+      if (i < P.length - 1) {
+        kf.push({ transform: 'translateY(0) scale(1)', opacity: 1, offset: P[i + 1].down });
+      }
+    });
+    // 收尾：短暂可见后隐藏（App 将顶牌 active 置 false）
+    kf.push({ transform: 'translateY(0) scale(1)', opacity: 1, offset: 0.97 });
+    kf.push({ transform: 'translateY(0) scale(1)', opacity: 0, offset: 1 });
+    anim(card, kf, { duration: DUR, easing: 'linear' });
+    setTimeout(() => { try { g.remove(); } catch (e) {} }, DUR + 80);
   }
 
   /* ======================= 10. 摸牌 / 交牌飞行动画 ======================= */
