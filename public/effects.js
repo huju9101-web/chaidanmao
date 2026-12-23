@@ -22,71 +22,13 @@
   ));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /* ======================= 霓虹图标（黄描边 + 青色填充） ======================= */
-  const ICONS = {
-    revert: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M24 48C27 27 60 19 79 33" stroke="#ffd95a" stroke-width="18"/>' +
-        '<path d="M24 48C27 27 60 19 79 33" stroke="#dbfff6" stroke-width="9"/>' +
-        '<path d="M77 15L94 34L71 42Z" fill="#dbfff6" stroke="#ffd95a" stroke-width="5"/>' +
-        '<path d="M76 54C73 75 40 83 21 69" stroke="#ffd95a" stroke-width="18"/>' +
-        '<path d="M76 54C73 75 40 83 21 69" stroke="#dbfff6" stroke-width="9"/>' +
-        '<path d="M23 87L6 68L29 60Z" fill="#dbfff6" stroke="#ffd95a" stroke-width="5"/>' +
-      '</g></svg>',
-    skip: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g stroke-linejoin="round" stroke-linecap="round">' +
-        '<path d="M58 7L25 51H46L38 93L77 42H53Z" fill="#dbfff6" stroke="#ffd95a" stroke-width="5"/>' +
-        '<path d="M12 82C27 60 45 35 62 22C72 15 82 12 89 14" fill="none" stroke="#ffd95a" stroke-width="16"/>' +
-        '<path d="M12 82C27 60 45 35 62 22C72 15 82 12 89 14" fill="none" stroke="#dbfff6" stroke-width="7"/>' +
-      '</g></svg>',
-    disarm: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g stroke-linejoin="round" stroke-linecap="round">' +
-        '<path d="M59 36C63 24 70 18 79 18" fill="none" stroke="#ffd95a" stroke-width="12"/>' +
-        '<path d="M59 36C63 24 70 18 79 18" fill="none" stroke="#dbfff6" stroke-width="5"/>' +
-        '<circle cx="85" cy="18" r="7" fill="#ffd95a"/>' +
-        '<circle cx="50" cy="60" r="27" fill="#dbfff6" stroke="#ffd95a" stroke-width="6"/>' +
-        '<path d="M34 48C38 39 47 36 55 38" fill="none" stroke="#ffffff" stroke-width="5" opacity=".9"/>' +
-        '<circle cx="50" cy="60" r="4" fill="#241247" opacity=".65"/>' +
-      '</g></svg>',
-    xray: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g stroke-linejoin="round" stroke-linecap="round">' +
-        '<path d="M6 50C22 24 78 24 94 50C78 76 22 76 6 50Z" fill="#dbfff6" stroke="#ffd95a" stroke-width="6"/>' +
-        '<circle cx="50" cy="50" r="19" fill="#ffe9a8" stroke="#ffd95a" stroke-width="5"/>' +
-        '<circle cx="50" cy="50" r="9" fill="#241247"/>' +
-        '<circle cx="56" cy="45" r="3.5" fill="#ffffff"/>' +
-        '<path d="M22 28L15 18M78 28L85 18M50 20V8" fill="none" stroke="#ffe27a" stroke-width="5"/>' +
-      '</g></svg>',
-    predict: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g stroke-linejoin="round" stroke-linecap="round" stroke="#ffd95a" stroke-width="6">' +
-        '<path d="M22 26L14 18M78 26L86 18M50 18V6M24 44H12M76 44H88" fill="none" stroke="#ffe27a" stroke-width="6"/>' +
-        '<path d="M50 22C34 22 24 34 24 47C24 58 32 64 36 72H64C68 64 76 58 76 47C76 34 66 22 50 22Z" fill="#dbfff6"/>' +
-        '<rect x="37" y="72" width="26" height="8" rx="4" fill="#ffd95a" stroke="none"/>' +
-        '<rect x="40" y="83" width="20" height="8" rx="4" fill="#ffd95a" stroke="none"/>' +
-        '<path d="M38 40C36 46 38 54 42 58" fill="none" stroke="#ffffff" stroke-width="5" opacity=".9"/>' +
-      '</g></svg>',
-    paw: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<g stroke="#ffd95a" stroke-width="6" stroke-linejoin="round">' +
-        '<ellipse cx="20" cy="42" rx="10" ry="13" fill="#dbfff6"/>' +
-        '<ellipse cx="41" cy="26" rx="10" ry="14" fill="#dbfff6"/>' +
-        '<ellipse cx="64" cy="27" rx="10" ry="14" fill="#dbfff6"/>' +
-        '<ellipse cx="83" cy="45" rx="10" ry="13" fill="#dbfff6"/>' +
-        '<ellipse cx="51" cy="66" rx="27" ry="22" fill="#dbfff6"/>' +
-      '</g></svg>',
-    arrow: '<svg viewBox="0 0 36 42" xmlns="http://www.w3.org/2000/svg">' +
-      '<path d="M18 40L2 15H12V3H24V15H34Z" fill="#ffd95a" stroke="#7a3d00" stroke-width="3" stroke-linejoin="round"/></svg>',
-    pan: '<svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">' +
-      '<ellipse cx="60" cy="58" rx="54" ry="40" fill="#3a3a46" stroke="#1f1f28" stroke-width="6"/>' +
-      '<ellipse cx="60" cy="55" rx="45" ry="32" fill="#5a5a6a"/>' +
-      '<ellipse cx="48" cy="45" rx="24" ry="10" fill="#86869b" opacity=".75"/>' +
-      '<path d="M98 48L148 37C157 35 160 48 151 51L103 62Z" fill="#ff9b3d" stroke="#8a3c0c" stroke-width="4" stroke-linejoin="round"/>' +
-      '<circle cx="147" cy="44" r="4" fill="#3a1a04" opacity=".65"/>' +
-      '</svg>',
-    splat: '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-      '<path d="M50 5C61 5 63 19 71 22C89 26 95 43 85 55C95 69 79 88 62 81C54 96 34 94 30 80C11 85 3 64 16 52C3 38 19 17 36 24C40 10 44 5 50 5Z" fill="#fffdf2" stroke="#ffd95a" stroke-width="4" stroke-linejoin="round"/>' +
-      '<circle cx="50" cy="52" r="16" fill="#ffb01f"/>' +
-      '<circle cx="45" cy="47" r="5" fill="#ffe08a" opacity=".85"/>' +
-      '</svg>',
-  };
+  /* ======================= App 原版特效贴图（public/assets/fx） ======================= */
+  const FXI = 'assets/fx/';
+  // 输出一张 App 原版贴图；name 可不带 .png
+  function fimg(name, cls) {
+    const file = /\.png$/i.test(name) ? name : name + '.png';
+    return '<img class="fx-img' + (cls ? ' ' + cls : '') + '" src="' + FXI + file + '" alt="" draggable="false" />';
+  }
 
   /* ======================= 基础工具 ======================= */
   function stageEl() { return document.getElementById('game-stage'); }
@@ -194,7 +136,7 @@
   function flyCard(o) {
     const L = layer();
     const run = (ghost, idx) => {
-      const el = cardEl(o.img, o.w, o.h, (o.cls || '') + (ghost ? ' fx-ghost' : ''));
+      const el = cardEl(o.img, o.w, o.h, (o.cls || '') + (ghost ? ' fx-ghost' : '') + (o.bare ? ' fx-bare' : ''));
       L.appendChild(el);
       const scaleEnd = o.scaleEnd == null ? 1 : o.scaleEnd;
       const scaleEndY = o.scaleEndY == null ? scaleEnd : o.scaleEndY;
@@ -236,7 +178,7 @@
     run(false, 0);
   }
 
-  /* ======================= 1. 甩锅：平底锅 + 煎蛋飞溅 ======================= */
+  /* ======================= 1. 甩锅：平底锅 + 煎蛋飞溅（App Transfer/sg） ======================= */
   function fxBlame(o) {
     o = o || {};
     const to = elCenter(o.toEl);
@@ -247,9 +189,10 @@
     const count = Math.max(1, parseInt(o.count, 10) || 1);
     const g = group();
 
-    // 1) 被砸头像上的蛋液
-    const faceSize = Math.max(to.w, to.h) * 1.32;
-    const face = box(tx, ty, faceSize, faceSize, '<div class="fx-face-splat">' + ICONS.splat + '</div>');
+    // 1) 被砸头像上的煎蛋（App g01）
+    const faceSize = Math.max(to.w, to.h) * 1.46;
+    const face = box(tx, ty, faceSize, faceSize * 0.9,
+      '<div class="fx-face-splat">' + fimg('fx-egg.png') + '</div>');
     g.appendChild(face);
     const faceIn = face.firstElementChild;
     anim(faceIn, [
@@ -260,57 +203,62 @@
     ], { duration: 260, delay: 165, easing: 'cubic-bezier(.3,1.4,.5,1)' });
     anim(faceIn, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 900, easing: 'ease-out' });
 
-    // 2) 烟雾
-    [[-18, 16, 34], [22, -10, 42], [-6, -26, 30], [30, 24, 38]].forEach((p, i) => {
-      const sm = box(tx + p[0], ty + p[1], p[2], p[2], '<div class="fx-smoke"></div>');
+    // 2) 落点爆裂光（App g_bg01）
+    const burst = box(tx, ty, 250, 250, '<div class="fx-burst-wrap">' + fimg('fx-burst.png') + '</div>');
+    g.appendChild(burst);
+    anim(burst.firstElementChild, [
+      { transform: 'scale(.35) rotate(-14deg)', opacity: 0, offset: 0 },
+      { transform: 'scale(1.05) rotate(0deg)', opacity: .95, offset: 0.34 },
+      { transform: 'scale(1.42) rotate(6deg)', opacity: .8, offset: 0.7 },
+      { transform: 'scale(1.62) rotate(10deg)', opacity: 0, offset: 1 },
+    ], { duration: 440, delay: 155, easing: 'cubic-bezier(.2,.7,.3,1)' });
+
+    // 3) 烟雾（App Bomb/smoke）
+    [[-20, 14, 54], [24, -12, 62], [-8, -28, 48], [32, 26, 56]].forEach((p, i) => {
+      const sm = box(tx + p[0], ty + p[1], p[2], p[2] * 1.15, '<div class="fx-smoke-pic">' + fimg('fx-smoke-big.png') + '</div>');
       g.appendChild(sm);
       anim(sm.firstElementChild, [
-        { transform: 'scale(.3)', opacity: 0, offset: 0 },
-        { transform: 'scale(1)', opacity: 0.62, offset: 0.35 },
-        { transform: 'scale(1.8)', opacity: 0, offset: 1 },
-      ], { duration: 520, delay: 185 + i * 28, easing: 'ease-out' });
+        { transform: 'scale(.3) rotate(0deg)', opacity: 0, offset: 0 },
+        { transform: 'scale(1) rotate(' + (i % 2 ? 16 : -14) + 'deg)', opacity: .9, offset: 0.35 },
+        { transform: 'scale(1.7) rotate(' + (i % 2 ? 30 : -26) + 'deg)', opacity: 0, offset: 1 },
+      ], { duration: 540, delay: 185 + i * 32, easing: 'ease-out' });
     });
 
-    // 3) 平底锅从上方砸落（g02：y 614 → 161 → 146，scale 2.5 → 2 → 1.1 → 1.3 → 1.2）
-    const pan = box(tx, ty, 200, 150,
-      '<div class="fx-pan-inner">' + ICONS.pan + '<div class="fx-egg-on-pan">' + ICONS.splat + '</div></div>');
+    // 4) 平底锅从上方砸落（App g02：y 614 → 161 → 146，scale 2.5 → 2 → 1.1 → 1.3 → 1.2）
+    // 锅体（贴图下部 68%）对准目标头像，容器整体上移
+    const pan = box(tx, ty - 58, 168, 290,
+      '<div class="fx-pan-inner">' + fimg('fx-pan.png') + fimg('fx-egg.png', 'fx-egg-on-pan') + '</div>');
     g.appendChild(pan);
     const panIn = pan.firstElementChild;
     anim(panIn, [
-      { transform: 'translate(-12px,-340px) rotate(-40deg) scale(2.2)', opacity: 0, offset: 0 },
-      { transform: 'translate(0,-150px) rotate(-18deg) scale(1.6)', opacity: 1, offset: 0.3 },
-      { transform: 'translate(0,8px) rotate(5deg) scale(1.1)', opacity: 1, offset: 0.68 },
-      { transform: 'translate(0,12px) rotate(3deg) scale(1.26,.94)', opacity: 1, offset: 0.78 },
-      { transform: 'translate(0,2px) rotate(0deg) scale(1.05)', opacity: 1, offset: 0.88 },
-      { transform: 'translate(0,0px) rotate(0deg) scale(1)', opacity: 1, offset: 1 },
-    ], { duration: 600, easing: 'cubic-bezier(.3,.65,.4,1)' });
-    anim(panIn, [{ opacity: 1 }, { opacity: 0 }], { duration: 230, delay: 650, easing: 'ease-in' });
-    const egg = pan.querySelector('.fx-egg-on-pan');
-    anim(egg, [
-      { transform: 'scale(.2) rotate(-12deg)', opacity: 0, offset: 0 },
-      { transform: 'scale(1.15) rotate(6deg)', opacity: 1, offset: 0.45 },
-      { transform: 'scale(1.32) rotate(0deg)', opacity: 1, offset: 0.72 },
-      { transform: 'scale(1.2) rotate(0deg)', opacity: 1, offset: 1 },
-    ], { duration: 300, delay: 180, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+      { transform: 'translate(14px,-320px) rotate(-34deg) scale(2.4)', opacity: 0, offset: 0 },
+      { transform: 'translate(0px,-158px) rotate(-14deg) scale(1.66)', opacity: 1, offset: 0.3 },
+      { transform: 'translate(0px,8px) rotate(4deg) scale(1.06)', opacity: 1, offset: 0.66 },
+      { transform: 'translate(0px,10px) rotate(2deg) scale(1.2,.94)', opacity: 1, offset: 0.77 },
+      { transform: 'translate(0px,2px) rotate(0deg) scale(1.02)', opacity: 1, offset: 0.88 },
+      { transform: 'translate(0px,0px) rotate(0deg) scale(1)', opacity: 1, offset: 1 },
+    ], { duration: 600, easing: 'cubic-bezier(.3,.68,.4,1)' });
+    anim(panIn, [{ opacity: 1 }, { opacity: 0 }], { duration: 210, delay: 630, easing: 'ease-in' });
 
-    // 4) 蛋液碎片（12 片从中心炸开，仿 g03~g011）
+    // 5) 11 片碎片飞溅（App g03 共用碎片图 ×11 层，另加 1 片蛋液）
     const fragCount = 12;
     for (let i = 0; i < fragCount; i++) {
-      const ang = (i / fragCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.38;
-      const dist = 62 + Math.random() * 66;
-      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.9;
-      const sz = 10 + Math.random() * 13;
-      const f = box(tx, ty, sz, sz, '<div class="fx-frag"></div>');
+      const ang = (i / fragCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+      const dist = 66 + Math.random() * 74;
+      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.86;
+      const sz = i === 0 ? 26 : 16 + Math.random() * 16;
+      const f = box(tx, ty, sz, sz,
+        '<div class="fx-frag-pic' + (i === 0 ? ' is-egg' : '') + '">' + fimg(i === 0 ? 'fx-egg.png' : 'fx-smoke.png') + '</div>');
       g.appendChild(f);
-      const rot = (180 + Math.random() * 260) * (i % 2 ? 1 : -1);
+      const rot = (170 + Math.random() * 280) * (i % 2 ? 1 : -1);
       anim(f.firstElementChild, [
         { transform: 'translate(0,0) rotate(0deg) scale(.25)', opacity: 0, offset: 0 },
-        { transform: 'translate(' + (dx * 0.45).toFixed(1) + 'px,' + (dy * 0.45 - 6).toFixed(1) + 'px) rotate(' + (rot * 0.4).toFixed(0) + 'deg) scale(1.1)', opacity: 1, offset: 0.42 },
-        { transform: 'translate(' + dx.toFixed(1) + 'px,' + (dy + 24).toFixed(1) + 'px) rotate(' + rot.toFixed(0) + 'deg) scale(.55)', opacity: 0, offset: 1 },
-      ], { duration: 430 + Math.random() * 90, delay: 185 + Math.random() * 25, easing: 'cubic-bezier(.15,.65,.3,1)' });
+        { transform: 'translate(' + (dx * 0.5).toFixed(1) + 'px,' + (dy * 0.5 - 8).toFixed(1) + 'px) rotate(' + (rot * 0.45).toFixed(0) + 'deg) scale(1.15)', opacity: 1, offset: 0.42 },
+        { transform: 'translate(' + dx.toFixed(1) + 'px,' + (dy + 28).toFixed(1) + 'px) rotate(' + rot.toFixed(0) + 'deg) scale(.5)', opacity: 0, offset: 1 },
+      ], { duration: 400 + Math.random() * 110, delay: 178 + Math.random() * 28, easing: 'cubic-bezier(.15,.65,.3,1)' });
     }
 
-    // 5) 甩锅张数徽章
+    // 6) 甩锅张数徽章
     const badge = box(tx, ty - to.h / 2 - 28, 0, 0,
       '<div class="fx-count">甩锅 ×' + count + '</div>');
     g.appendChild(badge);
@@ -322,19 +270,20 @@
       { transform: 'scale(.96) translateY(-24px)', opacity: 0, offset: 1 },
     ], { duration: 1080, delay: 80, easing: 'ease-out' });
 
-    // 6) 目标头像震动 + 舞台震动
+    // 7) 目标头像震动 + 舞台震动
     setTimeout(() => { shake(o.toEl); shakeStage(); }, 170);
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 1380);
   }
 
-  /* ======================= 2. 转向 ======================= */
+  /* ======================= 2. 转向（App effect_revert） ======================= */
   function fxReverse(o) {
     o = o || {};
     const c = o.at || stageCenter(0.45);
     const sign = o.dir === -1 ? -1 : 1;
     const g = group();
-    const wrap = box(c.x, c.y, 156, 156,
-      '<div class="fx-revert-main fx-ico">' + ICONS.revert + '</div><div class="fx-revert-ring"></div>');
+    const wrap = box(c.x, c.y, 150, 176,
+      '<div class="fx-revert-main fx-ico">' + fimg('fx-ico-revert.png') + '</div>' +
+      '<div class="fx-revert-ring">' + fimg('fx-ring.png') + '</div>');
     g.appendChild(wrap);
     const main = wrap.querySelector('.fx-revert-main');
     const ring = wrap.querySelector('.fx-revert-ring');
@@ -346,25 +295,30 @@
       { transform: 'scale(1) rotate(' + (215 * sign) + 'deg)', opacity: 1, offset: 0.56 },
       { transform: 'scale(.68) rotate(' + (360 * sign) + 'deg)', opacity: 0, offset: 1 },
     ], { duration: 920, easing: 'cubic-bezier(.28,.62,.35,1)' });
+    const ringEl = ring.firstElementChild;
     anim(ring, [
-      { transform: 'scale(1)', opacity: 0, offset: 0 },
-      { transform: 'scale(1.12)', opacity: 0.75, offset: 0.3 },
-      { transform: 'scale(1.5)', opacity: 0, offset: 1 },
-    ], { duration: 430, delay: 470, easing: 'ease-out' });
+      { transform: 'scale(.72)', opacity: 0, offset: 0 },
+      { transform: 'scale(1)', opacity: .85, offset: 0.3 },
+      { transform: 'scale(1.55)', opacity: 0, offset: 1 },
+    ], { duration: 440, delay: 460, easing: 'ease-out' });
+    // 环形图（jiant02）
+    void ringEl;
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 1040);
   }
 
-  /* ======================= 3. 跳过 ======================= */
+  /* ======================= 3. 跳过（App effect_skip） ======================= */
   function fxSkip(o) {
     o = o || {};
     let c = o.at;
     if (!c) {
-      const zone = document.querySelector('#play-zone');
-      c = elCenter(zone) || stageCenter(0.45);
+      // 大叉图标放在舞台中央，避免靠右的牌区把贴图挤出屏幕
+      const st = sRect();
+      c = { x: st.width / 2, y: st.height * 0.42 };
     }
     const g = group();
-    const wrap = box(c.x, c.y, 172, 172,
-      '<div class="fx-skip-ico fx-ico">' + ICONS.skip + '</div><div class="fx-skip-ring"></div>');
+    const wrap = box(c.x, c.y, 148, 152,
+      '<div class="fx-skip-ico fx-ico">' + fimg('fx-ico-skip.png') + '</div>' +
+      '<div class="fx-skip-ring">' + fimg('fx-ring.png') + '</div>');
     g.appendChild(wrap);
     const ico = wrap.querySelector('.fx-skip-ico');
     const ring = wrap.querySelector('.fx-skip-ring');
@@ -378,7 +332,7 @@
     ], { duration: 700, easing: 'cubic-bezier(.25,.9,.4,1)' });
     anim(ring, [
       { transform: 'scale(.7)', opacity: 0, offset: 0 },
-      { transform: 'scale(1.05)', opacity: 0.85, offset: 0.35 },
+      { transform: 'scale(1.05)', opacity: .85, offset: 0.35 },
       { transform: 'scale(1.55)', opacity: 0, offset: 1 },
     ], { duration: 420, delay: 190, easing: 'ease-out' });
 
@@ -410,32 +364,56 @@
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 1020);
   }
 
-  /* ======================= 4. 索要（猫爪 + 抽牌） ======================= */
+  /* ======================= 4. 索要（App AskFor：猫爪 + 给牌按钮） ======================= */
   function fxFavor(o) {
     o = o || {};
     const from = elCenter(o.fromEl);
     const to = elCenter(o.toEl);
     if (!from || !to) return;
     const g = group();
+    const st = sRect();
+    const rise = Math.max(280, st.height - to.y + 120);
 
-    const paw = box(to.x, to.y - to.h / 2 - 20, 78, 78,
-      '<div class="fx-paw-pop fx-ico">' + ICONS.paw + '</div>');
+    // 猫爪从屏幕底部猛地拍上来（App CatPaw：y 1594 → 790 → 878，摆角 3 → -3 → 1 → 0）
+    // 爪心在贴图下部约 80% 处，容器整体上移让爪心落在目标头像上
+    const paw = box(to.x, to.y - 68, 100, 218,
+      '<div class="fx-paw-pop">' + fimg('fx-paw.png') + '</div>');
     g.appendChild(paw);
     anim(paw.firstElementChild, [
-      { transform: 'translateY(-120px) scale(.4) rotate(14deg)', opacity: 0, offset: 0 },
-      { transform: 'translateY(6px) scale(1.08) rotate(-4deg)', opacity: 1, offset: 0.55 },
-      { transform: 'translateY(-2px) scale(1) rotate(0deg)', opacity: 1, offset: 0.75 },
-      { transform: 'translateY(0px) scale(1.16) rotate(0deg)', opacity: 1, offset: 0.86 },
-      { transform: 'translateY(0px) scale(1.16) rotate(0deg)', opacity: 0, offset: 1 },
-    ], { duration: 760, easing: 'cubic-bezier(.3,1.1,.45,1)' });
+      { transform: 'translateY(' + rise + 'px) scale(1.08) rotate(6deg)', opacity: 0, offset: 0 },
+      { transform: 'translateY(0px) scale(1) rotate(-3deg)', opacity: 1, offset: 0.4 },
+      { transform: 'translateY(14px) scale(1.02) rotate(3deg)', opacity: 1, offset: 0.52 },
+      { transform: 'translateY(12px) scale(1) rotate(0deg)', opacity: 1, offset: 1 },
+    ], { duration: 600, easing: 'cubic-bezier(.2,.78,.3,1)' });
+    // 拍下后的回弹摆动（App 0.3~0.5s）
+    anim(paw.firstElementChild, [
+      { transform: 'translateY(14px) rotate(3deg)' },
+      { transform: 'translateY(12px) rotate(-3deg)', offset: .3 },
+      { transform: 'translateY(12px) rotate(1deg)', offset: .6 },
+      { transform: 'translateY(11px) rotate(0deg)' },
+    ], { duration: 300, delay: 300, easing: 'ease-in-out' });
+    anim(paw.firstElementChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: 780, easing: 'ease-out' });
 
-    const pr = box(to.x, to.y, to.w + 24, to.h + 24, '<div class="fx-pull-ring"></div>');
+    // 目标光环（App / effect 圆环）
+    const pr = box(to.x, to.y, to.w + 34, to.w + 34, '<div class="fx-pull-ring">' + fimg('fx-ring.png') + '</div>');
     g.appendChild(pr);
     anim(pr.firstElementChild, [
-      { transform: 'scale(.9)', opacity: 0, offset: 0 },
-      { transform: 'scale(1)', opacity: 0.9, offset: 0.4 },
-      { transform: 'scale(1.35)', opacity: 0, offset: 1 },
-    ], { duration: 480, delay: 120, easing: 'ease-out' });
+      { transform: 'scale(.85)', opacity: 0, offset: 0 },
+      { transform: 'scale(1)', opacity: .9, offset: 0.4 },
+      { transform: 'scale(1.38)', opacity: 0, offset: 1 },
+    ], { duration: 520, delay: 150, easing: 'ease-out' });
+
+    // 「给牌」按钮弹出（App GiveBtn 0.167~0.35s：0 → 1.1 → 1），放在头像与牌数徽章下方
+    const give = box(to.x, to.y + to.h / 2 + 60, 92, 46,
+      '<div class="fx-give-pop">' + fimg('fx-give.png') + '</div>');
+    g.appendChild(give);
+    anim(give.firstElementChild, [
+      { transform: 'scale(0) translateY(8px)', opacity: 0, offset: 0 },
+      { transform: 'scale(1.1) translateY(0)', opacity: 1, offset: 0.45 },
+      { transform: 'scale(1) translateY(0)', opacity: 1, offset: 0.62 },
+      { transform: 'scale(1) translateY(0)', opacity: 1, offset: 0.85 },
+      { transform: 'scale(.96) translateY(-8px)', opacity: 0, offset: 1 },
+    ], { duration: 900, delay: 440, easing: 'ease-out' });
 
     setTimeout(() => shake(o.toEl), 160);
 
@@ -445,7 +423,7 @@
       w: 48, h: 66, scaleEnd: 0.84, arc: 70, rot0: 12, rot1: -14,
       dur: 460, delay: 330, trail: 2, cls: 'fx-glow', fadeIn: true,
     });
-    setTimeout(() => { try { g.remove(); } catch (e) {} }, 1120);
+    setTimeout(() => { try { g.remove(); } catch (e) {} }, 1420);
   }
 
   /* ======================= 5. 交换（两张牌背交叉飞行） ======================= */
@@ -464,8 +442,8 @@
       dur: 620, trail: 2, cls: 'fx-glow', easing: 'cubic-bezier(.3,.1,.3,1)',
     });
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const ico = box(mid.x, mid.y, 96, 96,
-      '<div class="fx-swap-ico fx-ico">' + ICONS.revert + '</div>');
+    const ico = box(mid.x, mid.y, 82, 96,
+      '<div class="fx-swap-ico fx-ico">' + fimg('fx-ico-revert.png') + '</div>');
     g.appendChild(ico);
     anim(ico.firstElementChild, [
       { transform: 'scale(0) rotate(0deg)', opacity: 0, offset: 0 },
@@ -476,11 +454,11 @@
 
     [[a, o.aEl], [b, o.bEl]].forEach((pair, i) => {
       const c = pair[0], el = pair[1];
-      const r = box(c.x, c.y, c.w + 24, c.h + 24, '<div class="fx-pair-ring"></div>');
+      const r = box(c.x, c.y, c.w + 46, c.w + 46, '<div class="fx-pair-ring">' + fimg('fx-ring.png') + '</div>');
       g.appendChild(r);
       anim(r.firstElementChild, [
         { transform: 'scale(.8)', opacity: 0, offset: 0 },
-        { transform: 'scale(1)', opacity: 0.95, offset: 0.4 },
+        { transform: 'scale(1)', opacity: .95, offset: 0.4 },
         { transform: 'scale(1.42)', opacity: 0, offset: 1 },
       ], { duration: 520, delay: 160 + i * 60, easing: 'ease-out' });
       setTimeout(() => shake(el), 150 + i * 60);
@@ -488,7 +466,7 @@
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 1020);
   }
 
-  /* ======================= 6. 拆除（bomb_in + bomb_cx） ======================= */
+  /* ======================= 6. 拆除（App bomb_in + bomb_cx） ======================= */
   function fxDefuse(o) {
     o = o || {};
     const st = sRect();
@@ -505,7 +483,8 @@
       { opacity: 0, offset: 1 },
     ], { duration: 880, easing: 'ease-out' });
 
-    const glow = box(c.x, c.y, 300, 300, '<div class="fx-defuse-glow"></div>');
+    const glow = box(c.x, c.y, 300, 300,
+      '<div class="fx-defuse-glow">' + fimg('fx-light.png', 'fx-glow-img') + '</div>');
     g.appendChild(glow);
     anim(glow.firstElementChild, [
       { transform: 'scale(.3)', opacity: 0, offset: 0 },
@@ -514,8 +493,9 @@
       { transform: 'scale(1.35)', opacity: 0, offset: 1 },
     ], { duration: 880, easing: 'ease-out' });
 
-    const bomb = box(c.x, c.y, 126, 126,
-      '<div class="fx-bomb-ico fx-ico">' + ICONS.disarm + '</div>');
+    // App bomb01 炸弹 + bombfire 引线火花
+    const bomb = box(c.x, c.y, 140, 150,
+      '<div class="fx-bomb-ico fx-ico">' + fimg('fx-bomb.png') + fimg('fx-fuse.png', 'fx-fuse-ico') + '</div>');
     g.appendChild(bomb);
     const bi = bomb.firstElementChild;
     // bomb_in：0→0.17s 弹出（0→1.1→1）
@@ -537,17 +517,25 @@
     anim(bi, jk, { duration: 450, delay: 200, easing: 'linear', fill: 'none' });
     anim(bi, [{ opacity: 1 }, { opacity: 0 }], { duration: 190, delay: 690, easing: 'ease-in' });
 
-    // 引线火花闪烁（bombfire01/02）
-    for (let i = 0; i < 2; i++) {
-      const sp = box(c.x + 43 + (i ? 4 : -2), c.y - 41, 19 - i * 4, 19 - i * 4,
-        '<div class="fx-spark"></div>');
-      g.appendChild(sp);
-      anim(sp.firstElementChild, [
-        { transform: 'scale(1)', opacity: 1, offset: 0 },
-        { transform: 'scale(.35)', opacity: 0.55, offset: 0.5 },
-        { transform: 'scale(1)', opacity: 1, offset: 1 },
-      ], { duration: 230, delay: 90 + i * 95, iterations: 3, direction: 'alternate', easing: 'linear' });
-    }
+    // 引线火花闪烁（App bombfire）
+    const fuse = bomb.querySelector('.fx-fuse-ico');
+    anim(fuse, [
+      { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+      { transform: 'scale(.42) rotate(60deg)', opacity: .55, offset: .5 },
+      { transform: 'scale(1.12) rotate(120deg)', opacity: 1 },
+    ], { duration: 240, delay: 90, iterations: 3, direction: 'alternate', easing: 'linear' });
+
+    // 拆弹徽章（App effect_disarm）
+    const badge = box(c.x + 78, c.y - 44, 64, 72,
+      '<div class="fx-disarm-badge fx-ico">' + fimg('fx-ico-disarm.png') + '</div>');
+    g.appendChild(badge);
+    anim(badge.firstElementChild, [
+      { transform: 'scale(0) rotate(40deg)', opacity: 0, offset: 0 },
+      { transform: 'scale(1.14) rotate(-8deg)', opacity: 1, offset: 0.5 },
+      { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: 0.7 },
+      { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: 0.9 },
+      { transform: 'scale(.8) rotate(14deg)', opacity: 0, offset: 1 },
+    ], { duration: 460, delay: 470, easing: 'cubic-bezier(.3,1.4,.5,1)' });
 
     // 剪线闪光
     const cut = box(c.x - 6, c.y - 34, 170, 6, '<div class="fx-cut"></div>');
@@ -559,11 +547,12 @@
       { transform: 'scaleX(1.1)', opacity: 0, offset: 1 },
     ], { duration: 260, delay: 490, easing: 'ease-out' });
 
-    const ring = box(c.x, c.y, 132, 132, '<div class="fx-defuse-ring"></div>');
+    // 冲击环（App jiant02）
+    const ring = box(c.x, c.y, 160, 162, '<div class="fx-defuse-ring">' + fimg('fx-ring.png') + '</div>');
     g.appendChild(ring);
     anim(ring.firstElementChild, [
       { transform: 'scale(.7)', opacity: 0, offset: 0 },
-      { transform: 'scale(1)', opacity: 0.95, offset: 0.3 },
+      { transform: 'scale(1)', opacity: .95, offset: 0.3 },
       { transform: 'scale(1.55)', opacity: 0, offset: 1 },
     ], { duration: 420, delay: 500, easing: 'ease-out' });
 
@@ -574,7 +563,7 @@
       { transform: 'scale(1.14) translateY(0)', opacity: 1, offset: 0.5 },
       { transform: 'scale(1)', opacity: 1, offset: 0.66 },
       { transform: 'scale(1)', opacity: 0, offset: 1 },
-    ], { duration: 400, delay: 500, easing: 'ease-out' });
+    ], { duration: 430, delay: 500, easing: 'ease-out' });
 
     setTimeout(() => {
       flash('radial-gradient(circle at 50% 46%, rgba(215,255,246,.85), rgba(125,243,214,.28) 55%, transparent 80%)', 360, 0.8);
@@ -584,15 +573,19 @@
     setTimeout(() => { try { g.remove(); } catch (e) {} }, 990);
   }
 
-  /* ======================= 7. 炸弹爆炸（BoomSelf / BoomExplodeOther） ======================= */
+  /* ======================= 7. 炸弹爆炸（App BoomSelf / BoomExplodeOther） ======================= */
   function fxBombBoom(o) {
     o = o || {};
+    const st = sRect();
     const c = elCenter(o.playerEl) || stageCenter(0.45);
+    // 爆炸主视觉不超出屏幕边缘（头像在四角时）
+    const bx = clamp(c.x, 132, Math.max(132, st.width - 132));
+    const by = clamp(c.y, 128, Math.max(128, st.height - 150));
     const g = group();
 
-    // 蓄爆：炸弹出现并抖动 0~320ms
-    const bomb = box(c.x, c.y, 104, 104,
-      '<div class="fx-bomb-ico fx-ico">' + ICONS.disarm + '</div>');
+    // 蓄爆：炸弹出现并抖动 0~320ms（App bomb01 + bombfire）
+    const bomb = box(c.x, c.y, 124, 132,
+      '<div class="fx-bomb-ico fx-ico">' + fimg('fx-bomb.png') + fimg('fx-fuse.png', 'fx-fuse-ico') + '</div>');
     g.appendChild(bomb);
     const bi = bomb.firstElementChild;
     anim(bi, [
@@ -611,13 +604,11 @@
     }
     anim(bi, jk, { duration: 240, delay: 100, easing: 'linear', fill: 'none' });
     anim(bi, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: 305, easing: 'linear' });
-
-    const sp = box(c.x + 34, c.y - 33, 18, 18, '<div class="fx-spark"></div>');
-    g.appendChild(sp);
-    anim(sp.firstElementChild, [
-      { transform: 'scale(.4)', opacity: 0.4 },
-      { transform: 'scale(1.2)', opacity: 1 },
-    ], { duration: 130, delay: 80, iterations: 2, direction: 'alternate', easing: 'linear' });
+    const fuse = bomb.querySelector('.fx-fuse-ico');
+    anim(fuse, [
+      { transform: 'scale(.5) rotate(0deg)', opacity: .5 },
+      { transform: 'scale(1.15) rotate(90deg)', opacity: 1 },
+    ], { duration: 120, delay: 80, iterations: 2, direction: 'alternate', easing: 'linear' });
 
     // 焦痕
     const scorch = box(c.x, c.y, 124, 124, '<div class="fx-scorch"></div>');
@@ -629,64 +620,93 @@
       { opacity: 0, transform: 'scale(1)', offset: 1 },
     ], { duration: 920, delay: 300, easing: 'ease-out' });
 
-    // 爆炸：boom 1.0s
+    // 爆炸（App boom 1.0s：boom02 星爆 + 出局文字 + 烟雾）
     setTimeout(() => {
       flash('radial-gradient(circle at 50% 50%, rgba(255,255,255,.95), rgba(255,214,120,.85) 32%, rgba(255,130,30,.35) 64%, transparent 82%)', 430, 0.95);
       shakeStage();
 
-      const core = box(c.x, c.y, 150, 150, '<div class="fx-boom-core"></div>');
-      g.appendChild(core);
-      anim(core.firstElementChild, [
-        { transform: 'scale(.25)', opacity: 0, offset: 0 },
-        { transform: 'scale(1.15)', opacity: 1, offset: 0.22 },
-        { transform: 'scale(1.9)', opacity: 0.85, offset: 0.5 },
-        { transform: 'scale(2.5)', opacity: 0, offset: 1 },
-      ], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      // 星形爆炸（boom02）
+      const ex = box(bx, by, 264, 140, '<div class="fx-explosion-pic">' + fimg('fx-explosion.png') + '</div>');
+      g.appendChild(ex);
+      anim(ex.firstElementChild, [
+        { transform: 'scale(.2) rotate(-20deg)', opacity: 0, offset: 0 },
+        { transform: 'scale(1.12) rotate(0deg)', opacity: 1, offset: 0.24 },
+        { transform: 'scale(1.52) rotate(9deg)', opacity: .92, offset: 0.6 },
+        { transform: 'scale(1.8) rotate(14deg)', opacity: 0, offset: 1 },
+      ], { duration: 560, easing: 'cubic-bezier(.2,.72,.3,1)' });
 
+      // 放射爆裂（g_bg01）
+      const burst = box(bx, by, 330, 330, '<div class="fx-burst-wrap">' + fimg('fx-burst.png') + '</div>');
+      g.appendChild(burst);
+      anim(burst.firstElementChild, [
+        { transform: 'scale(.3) rotate(0deg)', opacity: 0, offset: 0 },
+        { transform: 'scale(1.08) rotate(12deg)', opacity: .95, offset: 0.3 },
+        { transform: 'scale(1.72) rotate(24deg)', opacity: 0, offset: 1 },
+      ], { duration: 560, delay: 20, easing: 'cubic-bezier(.2,.7,.3,1)' });
+
+      // 双层冲击环（jiant02）
       [0, 110].forEach((d, i) => {
-        const rg = box(c.x, c.y, 160 + i * 30, 160 + i * 30, '<div class="fx-boom-ring"></div>');
+        const rg = box(bx, by, 170 + i * 34, 172 + i * 34,
+          '<div class="fx-boom-ring">' + fimg('fx-ring.png') + '</div>');
         g.appendChild(rg);
         anim(rg.firstElementChild, [
           { transform: 'scale(.35)', opacity: 0, offset: 0 },
-          { transform: 'scale(1)', opacity: 0.95, offset: 0.25 },
-          { transform: 'scale(1.8)', opacity: 0, offset: 1 },
-        ], { duration: 560, delay: d, easing: 'cubic-bezier(.15,.65,.3,1)' });
+          { transform: 'scale(1)', opacity: .95, offset: 0.25 },
+          { transform: 'scale(1.85)', opacity: 0, offset: 1 },
+        ], { duration: 580, delay: d, easing: 'cubic-bezier(.15,.65,.3,1)' });
       });
 
+      // 火星碎片（bombfire 小星 ×12）
       for (let i = 0; i < 12; i++) {
         const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-        const dist = 90 + Math.random() * 95;
+        const dist = 92 + Math.random() * 98;
         const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.85;
-        const sz = 12 + Math.random() * 12;
-        const d = box(c.x, c.y, sz, sz, '<div class="fx-debris"></div>');
+        const sz = 16 + Math.random() * 14;
+        const d = box(bx, by, sz, sz, '<div class="fx-frag-pic">' + fimg('fx-fuse.png') + '</div>');
         g.appendChild(d);
+        const rot = (i % 2 ? 1 : -1) * (160 + Math.random() * 220);
         anim(d.firstElementChild, [
-          { transform: 'translate(0,0) rotate(0deg) scale(.4)', opacity: 0, offset: 0 },
-          { transform: 'translate(' + (dx * 0.5).toFixed(1) + 'px,' + (dy * 0.5).toFixed(1) + 'px) rotate(140deg) scale(1.1)', opacity: 1, offset: 0.35 },
-          { transform: 'translate(' + dx.toFixed(1) + 'px,' + (dy + 36).toFixed(1) + 'px) rotate(' + (320 + (i % 3) * 80) + 'deg) scale(.5)', opacity: 0, offset: 1 },
-        ], { duration: 620 + Math.random() * 120, easing: 'cubic-bezier(.12,.66,.3,1)' });
+          { transform: 'translate(0,0) rotate(0deg) scale(.35)', opacity: 0, offset: 0 },
+          { transform: 'translate(' + (dx * 0.5).toFixed(1) + 'px,' + (dy * 0.5).toFixed(1) + 'px) rotate(' + (rot * 0.5).toFixed(0) + 'deg) scale(1.1)', opacity: 1, offset: 0.35 },
+          { transform: 'translate(' + dx.toFixed(1) + 'px,' + (dy + 34).toFixed(1) + 'px) rotate(' + rot.toFixed(0) + 'deg) scale(.55)', opacity: 0, offset: 1 },
+        ], { duration: 580 + Math.random() * 130, delay: Math.random() * 20, easing: 'cubic-bezier(.12,.66,.3,1)' });
       }
 
+      // 烟雾（App smoke）
       for (let i = 0; i < 6; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const rr = 20 + Math.random() * 48;
-        const sz = 42 + Math.random() * 36;
-        const sm = box(c.x + Math.cos(ang) * rr, c.y + Math.sin(ang) * rr - 10, sz, sz, '<div class="fx-smoke-dark"></div>');
+        const rr = 20 + Math.random() * 52;
+        const sz = 62 + Math.random() * 42;
+        const sm = box(bx + Math.cos(ang) * rr, by + Math.sin(ang) * rr - 8, sz, sz * 1.12,
+          '<div class="fx-smoke-pic">' + fimg('fx-smoke-big.png') + '</div>');
         g.appendChild(sm);
         anim(sm.firstElementChild, [
-          { transform: 'scale(.3)', opacity: 0, offset: 0 },
-          { transform: 'scale(1)', opacity: 0.8, offset: 0.35 },
-          { transform: 'scale(1.7) translate(' + (Math.cos(ang) * 18).toFixed(0) + 'px,' + (-24 - Math.random() * 20).toFixed(0) + 'px)', opacity: 0, offset: 1 },
-        ], { duration: 760 + Math.random() * 160, delay: 60 + i * 30, easing: 'ease-out' });
+          { transform: 'scale(.3) rotate(0deg)', opacity: 0, offset: 0 },
+          { transform: 'scale(1) rotate(' + ((i % 2 ? 1 : -1) * 14) + 'deg)', opacity: .85, offset: 0.35 },
+          { transform: 'scale(1.72) rotate(' + ((i % 2 ? 1 : -1) * 30) + 'deg) translate(' + (Math.cos(ang) * 18).toFixed(0) + 'px,' + (-24 - Math.random() * 20).toFixed(0) + 'px)', opacity: 0, offset: 1 },
+        ], { duration: 760 + Math.random() * 160, delay: 50 + i * 30, easing: 'ease-out' });
       }
+
+      // 「出局了~」（App boom）：水平居中于头像并限制在屏幕内
+      const outX = clamp(c.x, 104, Math.max(104, st.width - 104));
+      const outY = clamp(c.y + 86, 160, Math.max(160, st.height - 110));
+      const out = box(outX, outY, 190, 58, '<div class="fx-out-pic">' + fimg('fx-out.png') + '</div>');
+      g.appendChild(out);
+      anim(out.firstElementChild, [
+        { transform: 'scale(.4) translateY(12px)', opacity: 0, offset: 0 },
+        { transform: 'scale(1.12) translateY(0)', opacity: 1, offset: 0.24 },
+        { transform: 'scale(1) translateY(0)', opacity: 1, offset: 0.38 },
+        { transform: 'scale(1) translateY(0)', opacity: 1, offset: 0.76 },
+        { transform: 'scale(.96) translateY(-18px)', opacity: 0, offset: 1 },
+      ], { duration: 1180, delay: 170, easing: 'ease-out' });
 
       if (o.playerEl) setTimeout(() => shake(o.playerEl), 20);
     }, 320);
 
-    setTimeout(() => { try { g.remove(); } catch (e) {} }, 1580);
+    setTimeout(() => { try { g.remove(); } catch (e) {} }, 1820);
   }
 
-  /* ======================= 8. 放回牌堆（MatePutBackBomb） ======================= */
+  /* ======================= 8. 放回牌堆（App MatePutBackBomb） ======================= */
   function fxPutBack(o) {
     o = o || {};
     const deckEl = document.querySelector('#deck-row .deck-stack');
@@ -695,9 +715,9 @@
     const from = elCenter(o.fromEl) || stageCenter(0.45);
     const g = group();
     flyCard({
-      img: 'cards/bomb.png',
+      img: 'assets/fx/fx-bomb.png', bare: true,
       from: { x: from.x, y: from.y - 20 }, to: { x: to.x, y: to.y },
-      w: 52, h: 72, scaleEnd: 0.55, arc: 80, rot0: -14, rot1: 24,
+      w: 74, h: 80, scaleEnd: 0.55, arc: 80, rot0: -14, rot1: 24,
       dur: 520, trail: 2, cls: 'fx-glow', fadeIn: true, easing: 'cubic-bezier(.35,.1,.4,1)',
       onDone: () => {
         if (deckEl) {
@@ -708,13 +728,13 @@
         }
         for (let i = 0; i < 3; i++) {
           const ang = (i / 3) * Math.PI * 2;
-          const p = box(to.x, to.y, 34, 34, '<div class="fx-smoke"></div>');
+          const p = box(to.x, to.y, 54, 60, '<div class="fx-smoke-pic">' + fimg('fx-smoke-big.png') + '</div>');
           g.appendChild(p);
           anim(p.firstElementChild, [
-            { transform: 'scale(.4)', opacity: 0, offset: 0 },
-            { transform: 'scale(1.2) translate(' + (Math.cos(ang) * 16).toFixed(0) + 'px,' + (Math.sin(ang) * 12).toFixed(0) + 'px)', opacity: 0.65, offset: 0.4 },
-            { transform: 'scale(1.8) translate(' + (Math.cos(ang) * 24).toFixed(0) + 'px,' + (Math.sin(ang) * 18).toFixed(0) + 'px)', opacity: 0, offset: 1 },
-          ], { duration: 420, easing: 'ease-out' });
+            { transform: 'scale(.4) rotate(0deg)', opacity: 0, offset: 0 },
+            { transform: 'scale(1.1) rotate(' + (i * 24 - 20) + 'deg) translate(' + (Math.cos(ang) * 14).toFixed(0) + 'px,' + (Math.sin(ang) * 10).toFixed(0) + 'px)', opacity: .8, offset: 0.4 },
+            { transform: 'scale(1.8) rotate(' + (i * 36 - 30) + 'deg) translate(' + (Math.cos(ang) * 24).toFixed(0) + 'px,' + (Math.sin(ang) * 18).toFixed(0) + 'px)', opacity: 0, offset: 1 },
+          ], { duration: 430, easing: 'ease-out' });
         }
       },
     });
@@ -799,11 +819,12 @@
             setTimeout(() => hand.classList.remove('fx-hand-bump'), 320);
           }
         } else if (o.toEl) {
-          const pr = box(to.x, to.y, to.w + 24, to.h + 24, '<div class="fx-pair-ring"></div>');
+          const pr = box(to.x, to.y, to.w + 46, to.h + 46,
+            '<div class="fx-pair-ring">' + fimg('fx-ring.png') + '</div>');
           layer().appendChild(pr);
           anim(pr.firstElementChild, [
             { transform: 'scale(.7)', opacity: 0 },
-            { transform: 'scale(1)', opacity: 0.9, offset: 0.4 },
+            { transform: 'scale(1)', opacity: .9, offset: 0.4 },
             { transform: 'scale(1.4)', opacity: 0 },
           ], { duration: 420, easing: 'ease-out' });
           setTimeout(() => pr.remove(), 470);
@@ -825,11 +846,12 @@
       dur: 480, trail: 2, cls: 'fx-glow', fadeIn: true,
       easing: 'cubic-bezier(.25,.7,.35,1)',
       onDone: () => {
-        const pr = box(to.x, to.y, to.w + 24, to.h + 24, '<div class="fx-pair-ring"></div>');
+        const pr = box(to.x, to.y, to.w + 46, to.h + 46,
+          '<div class="fx-pair-ring">' + fimg('fx-ring.png') + '</div>');
         layer().appendChild(pr);
         anim(pr.firstElementChild, [
           { transform: 'scale(.7)', opacity: 0 },
-          { transform: 'scale(1)', opacity: 0.9, offset: 0.4 },
+          { transform: 'scale(1)', opacity: .9, offset: 0.4 },
           { transform: 'scale(1.4)', opacity: 0 },
         ], { duration: 420, easing: 'ease-out' });
         setTimeout(() => pr.remove(), 470);
@@ -857,10 +879,10 @@
       if (!r.width) return;
       const d = document.createElement('div');
       d.className = 'fx-tarrow';
-      d.style.left = (r.left + r.width / 2 - 18).toFixed(1) + 'px';
-      d.style.top = (r.top - 46).toFixed(1) + 'px';
+      d.style.left = (r.left + r.width / 2 - 24).toFixed(1) + 'px';
+      d.style.top = (r.top - 40).toFixed(1) + 'px';
       d.style.animationDelay = (i * 0.11) + 's';
-      d.innerHTML = ICONS.arrow;
+      d.innerHTML = fimg('fx-arrow.png');
       l.appendChild(d);
       el.classList.add('fx-target-glow');
     });
@@ -911,15 +933,18 @@
       '<div class="fx-rv-mask"></div>' +
       '<div class="fx-rv-body">' +
         '<div class="fx-rv-head">' +
-          '<div class="fx-rv-ico fx-xray-ico">' + ICONS.xray + '</div>' +
-          '<div class="fx-rv-title">透视 · 牌堆顶 ' + (cards.length || 3) + ' 张</div>' +
+          '<div class="fx-rv-ico fx-xray-ico">' + fimg('fx-ico-xray.png') + '</div>' +
+          '<div class="fx-rv-title-row">' +
+            '<img class="fx-rv-label" src="' + FXI + 'fx-label-persp.png" alt="透视" draggable="false" />' +
+            '<div class="fx-rv-sub">牌堆顶 ' + (cards.length || 3) + ' 张</div>' +
+          '</div>' +
         '</div>' +
         '<div class="fx-rv-cards-wrap">' +
           (cards.length
             ? '<div class="fx-rv-cards">' + slotsHtml + '</div><div class="fx-rv-scan run"></div>'
             : '<div class="fx-rv-empty">牌堆不足 3 张</div>') +
         '</div>' +
-        '<button class="fx-rv-btn" type="button">知道了</button>' +
+        '<button class="fx-rv-btn fx-rv-btn-img" type="button"><img src="' + FXI + 'fx-btn-ok.png" alt="知道了" draggable="false" /></button>' +
       '</div>';
     L.appendChild(root);
 
@@ -987,14 +1012,15 @@
       '<div class="fx-rv-mask"></div>' +
       '<div class="fx-rv-body fx-predict-body">' +
         '<div class="fx-bulb-stage">' +
-          '<div class="fx-bulb-glow"></div>' +
-          '<div class="fx-bulb-rays"></div>' +
-          '<div class="fx-bulb-ico fx-ico">' + ICONS.predict + '</div>' +
+          '<img class="fx-bulb-light" src="' + FXI + 'fx-pred-light.png" alt="" draggable="false" />' +
+          '<img class="fx-bulb-glow" src="' + FXI + 'fx-pred-bg.png" alt="" draggable="false" />' +
+          '<div class="fx-bulb-ico fx-ico">' + fimg('fx-ico-predict.png') + '</div>' +
         '</div>' +
+        '<img class="fx-predict-label" src="' + FXI + 'fx-label-predict.png" alt="预言" draggable="false" />' +
         '<div class="fx-predict-text">' + bigText + '</div>' +
         '<div class="fx-predict-sub">' + subText + '</div>' +
         '<div class="fx-predict-row">' + rowHtml + '</div>' +
-        '<button class="fx-rv-btn" type="button">知道了</button>' +
+        '<button class="fx-rv-btn fx-rv-btn-img" type="button"><img src="' + FXI + 'fx-btn-ok.png" alt="知道了" draggable="false" /></button>' +
       '</div>';
     L.appendChild(root);
 

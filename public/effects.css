@@ -18,6 +18,11 @@
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)) drop-shadow(0 0 9px rgba(255, 217, 90, .35));
 }
 .fx-ico svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* App 原版特效贴图（public/assets/fx）统一用 contain 填充容器 */
+.fx-img {
+  width: 100%; height: 100%; display: block; object-fit: contain;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
 .fx-flash { position: absolute; inset: 0; pointer-events: none; }
 
 /* 舞台震动 */
@@ -71,13 +76,14 @@
 #modal.target-mode .choice-list { max-height: none; }
 
 /* ---------- 选择目标时的指示箭头（仿 ChoosePlayerMask / chooseArrowAniUp） ---------- */
-#fx-target-layer { position: fixed; inset: 0; z-index: 61; pointer-events: none; }
+/* 目标箭头层放在弹层（z-index 60）下面，轮到可选自己时箭头不会被弹层压住错位 */
+#fx-target-layer { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 .fx-tarrow {
-  position: fixed; width: 36px; height: 42px;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)) drop-shadow(0 0 8px rgba(255, 226, 122, .6));
+  position: fixed; width: 48px; height: 32px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)) drop-shadow(0 0 8px rgba(255, 170, 70, .55));
   animation: fx-tarrow-bounce .68s ease-in-out infinite alternate;
 }
-.fx-tarrow svg { width: 100%; height: 100%; display: block; }
+.fx-tarrow img { width: 100%; height: 100%; display: block; object-fit: contain; }
 @keyframes fx-tarrow-bounce {
   from { transform: translateY(-8px); }
   to { transform: translateY(2px); }
@@ -91,24 +97,26 @@
   to { box-shadow: 0 0 0 8px rgba(255, 226, 122, 0), 0 0 22px rgba(255, 226, 122, .85); }
 }
 
-/* ---------- 甩锅：平底锅 + 蛋液飞溅 ---------- */
-.fx-pan-inner { position: relative; width: 100%; height: 100%; transform-origin: 50% 58%; }
-.fx-pan-inner > svg {
-  width: 100%; height: 100%; display: block; overflow: visible;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .4));
+/* ---------- 甩锅：App 平底锅 g02 + 煎蛋 g01 + 爆裂 g_bg01 + 碎片 g03 ---------- */
+.fx-pan-inner { position: relative; width: 100%; height: 100%; transform-origin: 50% 68%; }
+.fx-pan-inner > .fx-img:first-child {
+  width: 100%; height: 100%; object-fit: contain;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .42));
 }
 .fx-egg-on-pan {
-  position: absolute; left: 19%; top: 20%; width: 52%; height: 56%;
-  transform-origin: 50% 50%;
+  position: absolute; left: 50%; top: 67%; width: 66%; height: auto;
+  transform: translate(-50%, -50%); object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
 }
-.fx-egg-on-pan svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.fx-face-splat { width: 100%; height: 100%; }
-.fx-face-splat svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .28)); }
-.fx-frag {
-  width: 100%; height: 100%;
-  background: #fffdf2;
-  box-shadow: 0 0 0 1.5px #ffd95a, 0 2px 4px rgba(0, 0, 0, .15);
-}
+.fx-face-splat { width: 100%; height: 100%; transform-origin: 50% 50%; }
+.fx-face-splat .fx-img { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+.fx-burst-wrap { width: 100%; height: 100%; }
+.fx-burst-wrap .fx-img { filter: drop-shadow(0 0 14px rgba(255, 255, 255, .55)); }
+.fx-smoke-pic { width: 100%; height: 100%; }
+.fx-smoke-pic .fx-img { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
+.fx-frag-pic { width: 100%; height: 100%; }
+.fx-frag-pic .fx-img { filter: brightness(1.16) drop-shadow(0 1px 2px rgba(0, 0, 0, .2)); }
+.fx-frag-pic.is-egg .fx-img { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .28)); }
 .fx-smoke {
   width: 100%; height: 100%; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, .85), rgba(255, 255, 255, .12) 70%);
@@ -121,23 +129,18 @@
   box-shadow: 0 4px 10px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 155, 61, .55);
 }
 
-/* ---------- 转向 ---------- */
+/* ---------- 转向（App effect_revert） ---------- */
 .fx-revert-main { position: absolute; inset: 0; }
-.fx-revert-ring {
-  position: absolute; inset: 8px; border-radius: 50%;
-  border: 4px solid rgba(255, 217, 90, .95);
-  box-shadow: 0 0 18px rgba(255, 217, 90, .7), inset 0 0 12px rgba(219, 255, 246, .4);
-  opacity: 0;
-}
+.fx-revert-ring { position: absolute; inset: 0; opacity: 0; }
+.fx-revert-ring .fx-img { filter: drop-shadow(0 0 8px rgba(255, 226, 122, .65)); }
 
-/* ---------- 跳过 ---------- */
-.fx-skip-ico { position: absolute; inset: 0; }
+/* ---------- 跳过（App effect_skip） ---------- */
+.fx-skip-ico { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; transform: translate(-50%, -50%); }
 .fx-skip-ring {
-  position: absolute; inset: 10px; border-radius: 50%;
-  border: 4px solid rgba(219, 255, 246, .9);
-  box-shadow: 0 0 16px rgba(139, 246, 230, .7);
-  opacity: 0;
+  position: absolute; left: 50%; top: 50%; width: 150px; height: 150px;
+  margin: -75px 0 0 -75px; opacity: 0;
 }
+.fx-skip-ring .fx-img { filter: drop-shadow(0 0 8px rgba(139, 246, 230, .7)); }
 .fx-skip-text {
   font-size: 27px; font-weight: 900; letter-spacing: 2px; color: #ffe259;
   -webkit-text-stroke: 1.2px #7a3d00;
@@ -152,22 +155,17 @@
   transform: rotate(-10deg); white-space: nowrap;
 }
 
-/* ---------- 索要 ---------- */
-.fx-paw-pop { width: 100%; height: 100%; transform-origin: 50% 60%; }
-.fx-pull-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 3px solid rgba(255, 226, 122, .85);
-  box-shadow: 0 0 14px rgba(255, 226, 122, .55);
-  opacity: 0;
-}
+/* ---------- 索要（App AskFor：猫爪 cat + 给牌按钮 btn_givecard） ---------- */
+.fx-paw-pop { width: 100%; height: 100%; transform-origin: 50% 24%; }
+.fx-paw-pop .fx-img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+.fx-give-pop { width: 100%; height: 100%; }
+.fx-give-pop .fx-img { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)) drop-shadow(0 0 10px rgba(125, 243, 214, .45)); }
+.fx-pull-ring { position: absolute; inset: 0; opacity: 0; }
+.fx-pull-ring .fx-img { filter: drop-shadow(0 0 10px rgba(255, 226, 122, .55)); }
 
-/* ---------- 交换 ---------- */
-.fx-pair-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 3px solid rgba(125, 243, 214, .95);
-  box-shadow: 0 0 16px rgba(125, 243, 214, .7);
-  opacity: 0;
-}
+/* ---------- 交换 / 通用飞牌光环 ---------- */
+.fx-pair-ring { position: absolute; inset: 0; opacity: 0; }
+.fx-pair-ring .fx-img { filter: drop-shadow(0 0 10px rgba(125, 247, 214, .6)); }
 .fx-swap-ico { width: 100%; height: 100%; }
 
 /* ---------- 拆除 / 炸弹 / 爆炸 通用 ---------- */
@@ -175,11 +173,16 @@
   position: absolute; inset: 0;
   background: radial-gradient(circle at 50% 44%, rgba(20, 10, 48, .55), rgba(8, 4, 22, .82) 78%);
 }
-.fx-defuse-glow {
-  width: 100%; height: 100%; border-radius: 50%;
-  background: radial-gradient(circle, rgba(125, 243, 214, .55) 0%, rgba(125, 243, 214, .16) 45%, transparent 70%);
+.fx-defuse-glow { width: 100%; height: 100%; }
+.fx-glow-img { filter: drop-shadow(0 0 16px rgba(125, 243, 214, .55)); opacity: .85; }
+.fx-bomb-ico { width: 100%; height: 100%; position: relative; }
+.fx-bomb-ico .fx-img:first-child { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
+.fx-fuse-ico {
+  position: absolute; left: -4%; top: 58%; width: 44%; height: auto !important;
+  object-fit: contain; transform-origin: 50% 50%;
+  filter: drop-shadow(0 0 8px rgba(255, 180, 50, .95));
 }
-.fx-bomb-ico { width: 100%; height: 100%; }
+.fx-disarm-badge { width: 100%; height: 100%; }
 .fx-spark {
   position: absolute; width: 100%; height: 100%; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fff7d6, #ffcf4d 45%, #ff8a1f 80%, transparent 100%);
@@ -196,22 +199,19 @@
   text-shadow: 0 3px 0 #075a49, 0 0 18px rgba(47, 216, 176, .9);
   white-space: nowrap;
 }
-.fx-defuse-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 4px solid rgba(125, 243, 214, .95);
-  box-shadow: 0 0 22px rgba(47, 216, 176, .7);
-  opacity: 0;
-}
+.fx-defuse-ring { position: absolute; inset: 0; opacity: 0; }
+.fx-defuse-ring .fx-img { filter: drop-shadow(0 0 10px rgba(47, 216, 176, .7)); }
 
+.fx-explosion-pic { width: 100%; height: 100%; }
+.fx-explosion-pic .fx-img { filter: drop-shadow(0 0 18px rgba(255, 170, 40, .85)); }
+.fx-out-pic { width: 100%; height: 100%; }
+.fx-out-pic .fx-img { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5)); }
+.fx-boom-ring { position: absolute; inset: 0; opacity: 0; }
+.fx-boom-ring .fx-img { filter: drop-shadow(0 0 12px rgba(255, 190, 70, .8)); }
 .fx-boom-core {
   width: 100%; height: 100%; border-radius: 50%;
   background: radial-gradient(circle, #ffffff 0%, #fff3a8 32%, #ffb02e 60%, rgba(255, 110, 20, .35) 78%, transparent 100%);
   filter: drop-shadow(0 0 26px rgba(255, 190, 60, .9));
-}
-.fx-boom-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 7px solid rgba(255, 196, 70, .95);
-  box-shadow: 0 0 22px rgba(255, 170, 40, .8);
 }
 .fx-debris {
   width: 100%; height: 100%;
@@ -258,6 +258,12 @@
 .fx-card.fx-ghost {
   box-shadow: none; background: transparent; filter: blur(1.4px) brightness(1.25);
 }
+.fx-card.fx-bare, .fx-card.fx-bare.fx-glow {
+  background: transparent; box-shadow: none; overflow: visible; border-radius: 0;
+}
+.fx-card.fx-bare img { object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .45)); }
+.fx-card.fx-bare.fx-ghost { filter: blur(1.4px) brightness(1.22); }
+.fx-card.fx-bare.fx-ghost img { filter: none; }
 
 /* ============================================================
    透视 / 预言 全屏揭示面板（仿 XRay、Prediction 预制体）
@@ -277,16 +283,25 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 24px 18px; gap: 12px; text-align: center;
 }
-.fx-rv-head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fx-rv-head { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .fx-rv-ico {
-  width: 96px; height: 96px;
+  width: 116px; height: 95px;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4)) drop-shadow(0 0 18px rgba(125, 243, 214, .55));
 }
-.fx-rv-ico svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.fx-rv-title {
-  font-size: 18px; font-weight: 800; letter-spacing: 4px; color: #bff9ee;
-  text-shadow: 0 2px 0 #0a5b4d, 0 0 14px rgba(125, 243, 214, .55);
+.fx-rv-title-row { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.fx-rv-label { width: 104px; height: auto; display: block; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
+.fx-rv-sub {
+  font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #bff9ee;
+  text-shadow: 0 2px 0 #0a5b4d, 0 0 12px rgba(125, 243, 214, .5);
+  white-space: nowrap;
 }
+.fx-rv-btn.fx-rv-btn-img {
+  background: transparent; box-shadow: none; border-radius: 0;
+  width: 144px; height: 58px; padding: 0; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.fx-rv-btn.fx-rv-btn-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fx-rv-btn.fx-rv-btn-img:active { transform: translateY(2px) scale(.97); box-shadow: none; }
 .fx-rv-cards-wrap { position: relative; padding: 10px 4px 14px; }
 .fx-rv-cards { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
 .fx-xcard-slot { transform: rotate(var(--rot, 0deg)) translateY(var(--dy, 0px)); }
@@ -349,27 +364,29 @@
   to { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4)) drop-shadow(0 0 24px rgba(125, 243, 214, .85)); }
 }
 
-/* 预言面板：灯泡、光环、光束 */
-.fx-predict-body { gap: 6px; }
-.fx-bulb-stage { position: relative; width: 170px; height: 170px; display: flex; align-items: center; justify-content: center; }
-.fx-bulb-glow {
-  position: absolute; inset: -40px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 226, 122, .75) 0%, rgba(255, 200, 80, .32) 38%, transparent 70%);
+/* 预言面板：App 灯泡（effect_prediction）+ 蓝光（prediction_light）+ 白斑（prediction_bg） */
+.fx-predict-body { gap: 4px; }
+.fx-bulb-stage { position: relative; width: 170px; height: 186px; display: flex; align-items: center; justify-content: center; }
+.fx-bulb-light {
+  position: absolute; inset: -62px; width: auto; height: auto; object-fit: contain;
+  opacity: .8; pointer-events: none;
   animation: fx-bulb-breathe 2s ease-in-out infinite alternate;
 }
+.fx-bulb-glow {
+  position: absolute; left: 50%; top: 50%; width: 176px; height: 176px; margin: -88px 0 0 -88px;
+  object-fit: contain; opacity: .85; pointer-events: none; mix-blend-mode: screen;
+  animation: fx-bulb-glow 2s ease-in-out infinite alternate;
+}
 @keyframes fx-bulb-breathe {
-  from { opacity: .45; transform: scale(.92); }
-  to { opacity: .85; transform: scale(1.06); }
+  from { opacity: .55; transform: scale(.94); }
+  to { opacity: .92; transform: scale(1.05); }
 }
-.fx-bulb-rays {
-  position: absolute; inset: -34px; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 122, .32) 0deg 6deg, transparent 6deg 30deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 46%, transparent 72%);
-  mask-image: radial-gradient(circle, transparent 34%, #000 46%, transparent 72%);
-  animation: fx-rays-spin 10s linear infinite;
+@keyframes fx-bulb-glow {
+  from { opacity: .55; transform: scale(.9) rotate(0deg); }
+  to { opacity: .9; transform: scale(1.06) rotate(18deg); }
 }
-@keyframes fx-rays-spin { to { transform: rotate(360deg); } }
-.fx-bulb-ico { position: relative; width: 128px; height: 128px; }
+.fx-bulb-ico { position: relative; z-index: 1; width: 128px; height: 160px; }
+.fx-predict-label { width: 92px; height: auto; display: block; margin-bottom: -2px; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .4)); }
 .fx-predict-text {
   font-size: 44px; font-weight: 900; letter-spacing: 2px; color: #ffe259;
   -webkit-text-stroke: 1.5px #7a3d00;

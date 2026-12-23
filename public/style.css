@@ -461,13 +461,11 @@ body.in-game main { max-width: 100%; padding: 0; height: 100dvh; }
 
 /* “轮到你了” 弹出提示 */
 .turn-banner {
-  position: absolute; left: 50%; top: 33%; z-index: 26;
-  transform: translate(-50%, -50%);
-  font-size: 26px; font-weight: 900; letter-spacing: 2px;
-  color: #ffe259; -webkit-text-stroke: 1.2px #7a3d00;
-  text-shadow: 0 3px 0 #c26a00, 0 0 18px rgba(255,200,60,.9);
-  opacity: 0; pointer-events: none; white-space: nowrap;
+  position: absolute; left: 50%; top: 32%; z-index: 26;
+  width: 214px; transform: translate(-50%, -50%);
+  opacity: 0; pointer-events: none;
 }
+.turn-banner img { width: 100%; height: auto; display: block; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); }
 .turn-banner.show { animation: banner-in 1.45s ease forwards; }
 @keyframes banner-in {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.45) rotate(-6deg); }
