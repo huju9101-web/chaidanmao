@@ -23,6 +23,8 @@
     swap: 'be_transfer', favor: 'be_transfer', defuse: 'defbomb', bomb: 'bomb',
   };
   const TARGET_CARDS = ['blame1', 'blame2', 'swap', 'favor'];
+  const NAME_TO_ID = {};
+  Object.keys(CARD_META).forEach(id => { NAME_TO_ID[CARD_META[id].name] = id; });
   const QUICK_CHATS = ['哈哈哈哈', '快抽快抽！', '别甩我 😱', '太绝了', 'GG～', '来一局？'];
   const DEFAULT_AVATAR = 'assets/avatar-cat.png';
   const cardMeta = id => CARD_META[id] || { name: id, img: 'cards/back_no_shadow.png', color: '#888' };
@@ -185,9 +187,13 @@
   };
 
   // ===== 基础 UI =====
+  let currentView = 'home';
   function showView(name) {
+    const changed = currentView !== name;
     ['home', 'lobby', 'game'].forEach(v => { $('#view-' + v).hidden = v !== name; });
     document.body.classList.toggle('in-game', name === 'game');
+    if (changed && name !== 'game' && window.FX) window.FX.reset();
+    currentView = name;
     if (name === 'game') Sound.playBgm('bgm.mp3');
     else Sound.playBgm('bg.mp3');
   }
@@ -199,13 +205,20 @@
     toastTimer = setTimeout(() => { t.className = ''; }, 2600);
   }
   function openModal(title, body) {
+    if (window.FX) window.FX.clearTargetArrows();
+    $('#modal').classList.remove('target-mode');
     $('#modal-title').textContent = title;
     const mb = $('#modal-body');
     mb.innerHTML = '';
     mb.appendChild(body);
     $('#modal').hidden = false;
   }
-  function closeModal() { $('#modal').hidden = true; }
+  function closeModal() {
+    $('#modal').hidden = true;
+    $('#modal').classList.remove('target-mode');
+    pendingModalOpen = false;
+    if (window.FX) window.FX.clearTargetArrows();
+  }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function getNick() {
@@ -391,6 +404,11 @@
   let deckSweepTimer = null;
   let ringShownDir = null;       // 上次渲染时的出牌方向（用于识别箭头反转）
   let ringShownPhase = null;
+  let fxHoldUntil = 0;           // 炸弹拆除/爆炸动画播放期间，延后挂起弹层与结算弹层
+  let pendingTimer = null;
+  let pendingModalOpen = false;
+  let resultHoldTimer = null;
+  let suppressTurnFx = false;    // 演示模式回到自己回合时，不再弹「轮到你了」/金圈
 
   // ---- 出牌动画辅助 ----
   function rectInStage(el) {
@@ -419,13 +437,186 @@
     }
     return null;
   }
+
+  // ---- 仿 App 牌效果动画：日志 → 事件 → FX ----
+  function splitActorLine(line, players) {
+    let best = null;
+    for (const p of players) {
+      const pre = p.name + ' ';
+      if (line.startsWith(pre)) {
+        if (!best || p.name.length > best.p.name.length) best = { p, rest: line.slice(pre.length) };
+      }
+    }
+    return best;
+  }
+  function nextAliveAfter(state, actorId, direction) {
+    const n = state.players.length;
+    let i = state.players.findIndex(p => p.id === actorId);
+    if (i < 0) return null;
+    for (let s = 0; s < n; s++) {
+      i = (i + direction + n) % n;
+      if (state.players[i].alive) return state.players[i];
+    }
+    return null;
+  }
+  function cardImgByName(name) {
+    const id = NAME_TO_ID[name];
+    return id ? CARD_META[id].img : 'cards/back.png';
+  }
+  // 把新增日志行解析成效果事件（与真实对局/演示模式共用）
+  function parseFxEvents(lines, state) {
+    const out = [];
+    if (!lines || !lines.length) return out;
+    const players = state.players || [];
+    const findP = name => players.find(p => p.name === name) || null;
+    for (const line of lines) {
+      const sa = splitActorLine(line, players);
+      if (!sa) continue;
+      const p = sa.p, rest = sa.rest;
+
+      if (rest.startsWith('打出「')) {
+        const m = /^打出「(.+?)」/.exec(rest);
+        const cardName = m ? m[1] : '';
+        const id = NAME_TO_ID[cardName] || null;
+        if (id === 'blame1' || id === 'blame2') {
+          const tm = /甩锅给 (.+?)（(\d+) 张）/.exec(rest);
+          let target = null;
+          if (tm) target = tm[1] === '自己' ? p : findP(tm[1]);
+          if (!target) target = players.find(x => x.id === state.turnId) || p;
+          out.push({
+            type: 'blame', actorId: p.id, targetId: target.id,
+            count: tm ? parseInt(tm[2], 10) : (id === 'blame2' ? 2 : 1),
+          });
+        } else if (id === 'reverse') {
+          out.push({ type: 'reverse', actorId: p.id });
+        } else if (id === 'skip') {
+          out.push({ type: 'skip', actorId: p.id });
+        }
+        // 透视/预言由 reveal 面板呈现；抽底由随后的「摸到」飞牌呈现
+        continue;
+      }
+      if (rest.startsWith('与 ')) {
+        const m = /^与 (.+?) 交换了手牌。/.exec(rest);
+        const t = m ? findP(m[1]) : null;
+        if (t) out.push({ type: 'swap', actorId: p.id, targetId: t.id });
+        continue;
+      }
+      if (rest.startsWith('向 ')) {
+        const m = /^向 (.+?) 索要一张牌。/.exec(rest);
+        const t = m ? findP(m[1]) : null;
+        if (t) out.push({ type: 'favor', actorId: p.id, targetId: t.id });
+        continue;
+      }
+      if (rest.startsWith('交给 ')) {
+        const m = /^交给 (.+?) 一张「(.+?)」。/.exec(rest);
+        const t = m ? findP(m[1]) : null;
+        if (t) out.push({ type: 'give', actorId: p.id, targetId: t.id, cardName: m[2] });
+        continue;
+      }
+      if (rest.startsWith('洗了牌堆')) {
+        out.push({ type: 'shuffle', actorId: p.id });
+        continue;
+      }
+      if (rest.startsWith('摸到炸弹，用「拆除」化解')) {
+        out.push({ type: 'defuse', actorId: p.id });
+        continue;
+      }
+      if (rest.startsWith('摸到炸弹且无「拆除」')) {
+        out.push({ type: 'bombDeath', actorId: p.id });
+        continue;
+      }
+      if (rest.startsWith('把炸弹秘密放回了牌堆')) {
+        out.push({ type: 'putBack', actorId: p.id });
+        continue;
+      }
+      if (rest.startsWith('摸到「')) {
+        const m = /^摸到「(.+?)」。/.exec(rest);
+        if (m) out.push({ type: 'draw', actorId: p.id, cardName: m[1] });
+        continue;
+      }
+    }
+    return out;
+  }
+  function runFxEvents(events, state, baseDelay) {
+    if (!events.length || !window.FX) return;
+    const FX = window.FX;
+    const av = id => avatarElOf(id, state);
+    const meId = state.you.id;
+    const base = baseDelay || 160;
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'blame':
+          setTimeout(() => FX.blame({ fromEl: av(ev.actorId), toEl: av(ev.targetId), count: ev.count }), base);
+          break;
+        case 'reverse':
+          setTimeout(() => FX.reverse({ dir: state.direction === -1 ? -1 : 1 }), base);
+          break;
+        case 'skip':
+          setTimeout(() => FX.skip({ skippedEl: av(ev.actorId) }), base);
+          break;
+        case 'favor':
+          // 被索要方先看到猫爪抽牌动画，再弹出交牌选择
+          fxHoldUntil = Math.max(fxHoldUntil, Date.now() + base + 920);
+          setTimeout(() => FX.favor({ fromEl: av(ev.actorId), toEl: av(ev.targetId) }), base);
+          break;
+        case 'swap':
+          setTimeout(() => FX.swap({ aEl: av(ev.actorId), bEl: av(ev.targetId) }), base);
+          break;
+        case 'shuffle':
+          setTimeout(() => FX.shuffle(), base);
+          break;
+        case 'defuse':
+          fxHoldUntil = Math.max(fxHoldUntil, Date.now() + base + 1000);
+          setTimeout(() => FX.defuse({ playerEl: av(ev.actorId) }), base);
+          break;
+        case 'bombDeath':
+          fxHoldUntil = Math.max(fxHoldUntil, Date.now() + base + 1580);
+          setTimeout(() => FX.bombBoom({ playerEl: av(ev.actorId) }), base);
+          break;
+        case 'putBack':
+          setTimeout(() => FX.putBack({ fromEl: av(ev.actorId) }), base);
+          break;
+        case 'draw': {
+          const self = ev.actorId === meId;
+          setTimeout(() => FX.drawFly({
+            img: cardImgByName(ev.cardName),
+            toEl: self ? $('#hand') : av(ev.actorId),
+            self,
+          }), 160);
+          break;
+        }
+        case 'give': {
+          const toEl = av(ev.targetId);
+          setTimeout(() => FX.giveCard({
+            fromEl: av(ev.actorId), toEl, img: cardImgByName(ev.cardName),
+          }), base + 60);
+          break;
+        }
+      }
+    }
+  }
   // 生成一张飞行的卡牌并做弧线缩放动画
   function spawnFly(imgSrc, from, to, opts) {
     opts = opts || {};
     const layer = $('#fly-layer');
     if (!layer || !from || !to) return null;
+    // MotionStreak 拖尾：在主体后面生成几张半透明残影，沿同一轨迹稍晚到达
+    if (opts.trail && !opts._ghost) {
+      for (let i = opts.trail; i >= 1; i--) {
+        spawnFly(imgSrc, from, to, Object.assign({}, opts, {
+          _ghost: true,
+          trail: 0,
+          cls: 'fly-ghost',
+          delay: (opts.delay || 0) + i * 26,
+          onDone: null,
+          fadeOut: true,
+        }));
+      }
+    }
+    const isGhost = !!opts._ghost;
+    const peak = isGhost ? (opts.ghostOpacity || 0.26) : 1;
     const el = document.createElement('div');
-    el.className = 'fly-card' + (opts.cls ? ' ' + opts.cls : '');
+    el.className = 'fly-card' + (opts.cls ? ' ' + opts.cls : '') + (isGhost ? ' fly-ghost' : '');
     el.style.width = from.w + 'px';
     el.style.height = from.h + 'px';
     el.innerHTML = '<img src="' + imgSrc + '" alt="" />';
@@ -440,9 +631,9 @@
     const midScale = ((1 + sx) / 2) * 1.04;
 
     const kf = [
-      { transform: 'translate(' + from.x + 'px,' + from.y + 'px) scale(1) rotate(' + rot0 + 'deg)', opacity: 1, offset: 0 },
-      { transform: 'translate(' + (from.x + dx * 0.55).toFixed(1) + 'px,' + (from.y + dy * 0.55 - arc).toFixed(1) + 'px) scale(' + midScale.toFixed(3) + ') rotate(' + ((rot0 + rot1) / 2) + 'deg)', opacity: 1, offset: 0.55 },
-      { transform: 'translate(' + (from.x + dx).toFixed(1) + 'px,' + (from.y + dy).toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ') rotate(' + rot1 + 'deg)', opacity: opts.fadeOut ? 0 : 1, offset: 1 },
+      { transform: 'translate(' + from.x + 'px,' + from.y + 'px) scale(1) rotate(' + rot0 + 'deg)', opacity: isGhost ? peak * 0.7 : peak, offset: 0 },
+      { transform: 'translate(' + (from.x + dx * 0.55).toFixed(1) + 'px,' + (from.y + dy * 0.55 - arc).toFixed(1) + 'px) scale(' + midScale.toFixed(3) + ') rotate(' + ((rot0 + rot1) / 2) + 'deg)', opacity: peak, offset: 0.55 },
+      { transform: 'translate(' + (from.x + dx).toFixed(1) + 'px,' + (from.y + dy).toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ') rotate(' + rot1 + 'deg)', opacity: opts.fadeOut ? 0 : peak, offset: 1 },
     ];
     const anim = el.animate(kf, {
       duration: opts.duration || 330,
@@ -450,7 +641,7 @@
       easing: opts.easing || 'cubic-bezier(.22,.85,.3,1)',
       fill: 'both',
     });
-    const done = () => { try { el.remove(); } catch (e) {} if (opts.onDone) opts.onDone(); };
+    const done = () => { try { el.remove(); } catch (e) {} if (!isGhost && opts.onDone) opts.onDone(); };
     anim.onfinish = done;
     anim.oncancel = () => { try { el.remove(); } catch (e) {} };
     return el;
@@ -485,6 +676,7 @@
         rot0: info.isMe ? -16 : -10,
         rot1: 0,
         cls: 'play-fly',
+        trail: info.isMe ? 3 : 2,
         onDone() {
           if (token !== animToken) return;
           playedEl.classList.remove('incoming');
@@ -516,6 +708,7 @@
   }
   // 回合切换：头像金圈脉冲；轮到自己弹出“轮到你了”
   function pulseTurn(state) {
+    if (suppressTurnFx) return;
     const el = avatarElOf(state.turnId, state);
     if (el) {
       el.classList.remove('turn-pulse');
@@ -566,6 +759,7 @@
         actorId = logActor || (pendingFly ? state.you.id : null);
       }
     }
+    const fxEvents = parseFxEvents(newLines, state);
 
     // 弧形对手头像
     const ul = $('#opponents');
@@ -646,6 +840,9 @@
     animShownLogTail = logTail;
     pendingFly = null;
 
+    // ---- 仿 App 牌效果动画 ----
+    if (fxEvents.length) runFxEvents(fxEvents, state, playChanged ? 310 : 160);
+
     // ---- 回合变化提示 ----
     if (firstRender || isNewGame) {
       if (state.phase === 'playing' && state.turnId === state.you.id) pulseTurn(state);
@@ -654,10 +851,48 @@
     }
     animShownTurnId = state.turnId;
 
-    if (state.phase === 'ended') showResult(state);
-    else $('#result-overlay').hidden = true;
+    // 结算/挂起弹层：若此刻有炸弹拆除、爆炸动画在播，等演出结束再弹
+    if (state.phase === 'ended') {
+      const wait = fxHoldUntil - Date.now();
+      if (wait > 0) {
+        clearTimeout(resultHoldTimer);
+        resultHoldTimer = setTimeout(() => {
+          resultHoldTimer = null;
+          if (gameState && gameState.phase === 'ended' && currentView === 'game') showResult(gameState);
+        }, wait + 30);
+      } else {
+        clearTimeout(resultHoldTimer);
+        resultHoldTimer = null;
+        showResult(state);
+      }
+    } else {
+      clearTimeout(resultHoldTimer);
+      resultHoldTimer = null;
+      $('#result-overlay').hidden = true;
+    }
 
-    if (state.pending) showPending(state);
+    if (state.pending) {
+      if (!pendingModalOpen) {
+        const wait = fxHoldUntil - Date.now();
+        if (wait > 0) {
+          clearTimeout(pendingTimer);
+          pendingTimer = setTimeout(() => {
+            pendingTimer = null;
+            if (gameState && gameState.pending && !pendingModalOpen && currentView === 'game') {
+              pendingModalOpen = true;
+              showPending(gameState);
+            }
+          }, wait + 30);
+        } else {
+          pendingModalOpen = true;
+          showPending(state);
+        }
+      }
+    } else {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+      if (pendingModalOpen) closeModal();
+    }
   }
 
   function renderTurnOrder(state) {
@@ -836,7 +1071,7 @@
         selectedIdx.clear();
         pendingFly = flyCards.length ? { cards: flyCards, at: Date.now() } : null;
         if (pendingFly) setTimeout(() => { if (pendingFly && Date.now() - pendingFly.at >= 3900) pendingFly = null; }, 4200);
-        if (demoMode) { demoPlayCards(chosen, state); return; }
+        if (demoMode) { demoPlayCards(chosen, state, targets); return; }
         send({ type: 'play_cards', cardIds: chosen, targets });
         return;
       }
@@ -864,6 +1099,8 @@
       body.appendChild(b);
     }
     openModal('选择「' + meta.name + '」的目标', body);
+    $('#modal').classList.add('target-mode');
+    if (window.FX) window.FX.showTargetArrows(targets.map(t => avatarElOf(t.id, state)));
   }
 
   // ===== 挂起提示 =====
@@ -879,7 +1116,11 @@
     const mk = (label, pos) => {
       const b = document.createElement('button');
       b.className = 'choice'; b.textContent = label;
-      b.onclick = () => { send({ type: 'place_bomb', position: pos }); closeModal(); };
+      b.onclick = () => {
+        closeModal();
+        if (demoMode) { demoPlaceBomb(state, pos); return; }
+        send({ type: 'place_bomb', position: pos });
+      };
       return b;
     };
     body.appendChild(mk('放到最顶', 0));
@@ -895,7 +1136,9 @@
     ok.onclick = () => {
       const v = parseInt(inp.value, 10);
       if (!v || v < 1 || v > state.deckCount + 1) { toast('请输入有效位置', true); return; }
-      send({ type: 'place_bomb', position: v - 1 }); closeModal();
+      closeModal();
+      if (demoMode) { demoPlaceBomb(state, v - 1); return; }
+      send({ type: 'place_bomb', position: v - 1 });
     };
     row.appendChild(inp); row.appendChild(ok);
     body.appendChild(row);
@@ -916,7 +1159,8 @@
     openModal('有人向你索要一张牌，请选择交出的牌', body);
   }
 
-  function showReveal(msg) {
+  // 旧版文字弹层：仅在特效引擎不可用时兜底
+  function showRevealFallback(msg) {
     const body = document.createElement('div');
     body.className = 'choice-list';
     const p = document.createElement('p');
@@ -931,6 +1175,24 @@
     ok.onclick = closeModal;
     body.appendChild(ok);
     openModal(msg.kind === 'peek' ? '透视结果' : '预言结果', body);
+  }
+
+  // 透视 / 预言：仿 App 的 XRay、Prediction 预制体全屏揭示动画
+  function showReveal(msg) {
+    // 等出牌飞行动画落定后再弹出
+    setTimeout(() => {
+      if (msg.kind === 'peek') {
+        const cards = (msg.data || []).map(name => {
+          const id = NAME_TO_ID[name];
+          return { name, img: id ? CARD_META[id].img : 'cards/back_no_shadow.png' };
+        });
+        if (window.FX && window.FX.showPeek) window.FX.showPeek({ cards });
+        else showRevealFallback(msg);
+      } else {
+        if (window.FX && window.FX.showPredict) window.FX.showPredict({ distance: msg.data });
+        else showRevealFallback(msg);
+      }
+    }, 360);
   }
 
   function copyLink() {
@@ -986,9 +1248,10 @@
     };
     $('#btn-start').onclick = () => { Sound.sfx('button'); send({ type: 'start_game' }); };
     $('#btn-draw').onclick = () => {
+      Sound.sfx('button', 0.5);
+      if (demoMode) { demoDraw(gameState); return; }
       // 一次点击只摸一张：立即禁用，等服务器返回新的 game_state 再恢复
       $('#btn-draw').disabled = true;
-      Sound.sfx('button', 0.5);
       send({ type: 'draw_card' });
     };
     $('#btn-play').onclick = () => { if (gameState) confirmPlay(gameState); };
@@ -1029,12 +1292,110 @@
     connect();
   }
 
-  // 仅用于 ?demo=1 / ?demo=play 预览游戏页面，不参与真实联机
+  // ============================================================
+  // 仅用于 ?demo=1 / ?demo=play 预览与体验：本地模拟整局，不依赖联机
+  // 手牌会自动补充，摸牌按钮交替演示「拆除炸弹」与普通摸牌
+  // ============================================================
+  const DEMO_HAND_SEQ = [
+    'blame1', 'reverse', 'predict', 'favor', 'skip',
+    'peek', 'swap', 'shuffle', 'bottom', 'blame2',
+    'favor', 'blame1', 'reverse', 'skip', 'peek', 'swap', 'predict', 'shuffle', 'bottom',
+  ];
+  let demoSeqIdx = 0;
+  let demoTurnTimer = null;
+  let demoDrawCount = 0;
+
+  function nextDemoCard() {
+    const c = DEMO_HAND_SEQ[demoSeqIdx % DEMO_HAND_SEQ.length];
+    demoSeqIdx++;
+    return c;
+  }
+  function demoBots() {
+    return Array.from(document.querySelectorAll('.arc-player:not(.dead) .seat-avatar'));
+  }
+  function demoStopTimers() {
+    clearTimeout(demoTurnTimer); demoTurnTimer = null;
+    clearTimeout(pendingTimer); pendingTimer = null;
+    clearTimeout(resultHoldTimer); resultHoldTimer = null;
+  }
+  // 演示完一张牌后，等特效播完把回合还给自己，方便连续体验
+  function demoScheduleTurnBack(state, delay) {
+    clearTimeout(demoTurnTimer);
+    demoTurnTimer = setTimeout(() => {
+      demoTurnTimer = null;
+      if (!demoMode || !state || state.phase !== 'playing' || state.pending) return;
+      state.turnId = state.you.id;
+      state.you.isTurn = true;
+      state.players.forEach(p => { p.isTurn = p.id === state.you.id; });
+      suppressTurnFx = true;
+      try { renderGame(state); } finally { suppressTurnFx = false; }
+    }, delay);
+  }
+
+  function initDemoFxBar() {
+    if ($('#demo-fx-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'demo-fx-bar';
+    bar.className = 'demo-fx-bar';
+    const items = [
+      ['甩锅', 'blame'], ['转向', 'reverse'], ['透视', 'peek'], ['预言', 'predict'],
+      ['索要', 'favor'], ['交换', 'swap'], ['跳过', 'skip'], ['拆除', 'defuse'],
+      ['爆炸', 'bomb'], ['放回', 'putback'], ['洗牌', 'shuffle'], ['摸牌', 'draw'],
+    ];
+    items.forEach(([label, key]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.onclick = () => { Sound.sfx('button', 0.5); previewFx(key); };
+      bar.appendChild(b);
+    });
+    const stage = $('#game-stage');
+    if (stage) stage.appendChild(bar);
+  }
+  // 演示条快捷按钮：直接播放对应牌效果动画
+  function previewFx(key) {
+    if (!window.FX) return;
+    const FX = window.FX;
+    const meEl = $('#me-avatar');
+    const bots = demoBots();
+    switch (key) {
+      case 'blame': FX.blame({ fromEl: meEl, toEl: bots[1] || bots[0], count: 2 }); break;
+      case 'reverse': FX.reverse({ dir: 1 }); break;
+      case 'peek':
+        FX.showPeek({ cards: [
+          { name: '转向', img: CARD_META.reverse.img },
+          { name: '炸弹', img: CARD_META.bomb.img },
+          { name: '跳过', img: CARD_META.skip.img },
+        ] });
+        break;
+      case 'predict': FX.showPredict({ distance: 3 }); break;
+      case 'favor': FX.favor({ fromEl: meEl, toEl: bots[0] }); break;
+      case 'swap': FX.swap({ aEl: bots[0], bEl: bots[2] || bots[1] }); break;
+      case 'skip': FX.skip({ skippedEl: meEl }); break;
+      case 'defuse': FX.defuse({ playerEl: meEl }); break;
+      case 'bomb': FX.bombBoom({ playerEl: bots[0] }); break;
+      case 'putback': FX.putBack({ fromEl: meEl }); break;
+      case 'shuffle': FX.shuffle(); break;
+      case 'draw': FX.drawFly({ img: 'cards/back.png', toEl: $('#hand'), self: true }); break;
+    }
+  }
+
   function showDemoGame(preselect) {
     demoMode = true;
     selectedIdx.clear();
     ringShownDir = null;
     ringShownPhase = null;
+    animShownLastPlayed = undefined;
+    animShownOwner = null;
+    animShownLogTail = undefined;
+    animShownTurnId = null;
+    animToken++;
+    fxHoldUntil = 0;
+    pendingModalOpen = false;
+    demoSeqIdx = 0;
+    demoDrawCount = 0;
+    demoStopTimers();
+    if (window.FX) window.FX.reset();
     const bots = [
       { id: 'p1', name: '五味子', avatar: 'assets/bot-2.png', handCount: 5 },
       { id: 'p2', name: 'cen',    avatar: 'assets/bot-3.png', handCount: 4 },
@@ -1042,45 +1403,164 @@
       { id: 'p4', name: '忆昔',   avatar: 'assets/bot-5.png', handCount: 3 },
       { id: 'p5', name: '橘座',   avatar: 'assets/bot-1.png', handCount: 5 },
     ];
+    const startHand = Array.from({ length: 5 }, () => nextDemoCard());
     const demoState = {
       phase: 'playing', blocked: false, direction: 1, draws: 0,
       turnId: 'me', deckCount: 28, bombCount: 4, lastPlayed: 'skip',
       you: { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true,
-        hand: ['skip', 'reverse', 'predict', 'favor', 'defuse'], isTurn: true },
+        hand: startHand, isTurn: true },
       players: [
-        { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true, handCount: 5, isTurn: true },
+        { id: 'me', name: '我', avatar: DEFAULT_AVATAR, alive: true, handCount: startHand.length, isTurn: true },
         ...bots.map(b => ({ ...b, alive: true, isTurn: false })),
       ],
       log: [], pending: null,
     };
     gameState = demoState;
     if (preselect) { selectedIdx.add(0); }
+    initDemoFxBar();
     showView('game');
     try { renderGame(demoState); } catch (e) { console.error('demo render error', e); }
   }
 
-  // 演示模式下本地模拟一次出牌：移除手牌、更新出牌区、轮转到下一位
-  function demoPlayCards(chosen, state) {
-    const remove = chosen.slice();
-    state.you.hand = state.you.hand.filter(c => {
-      const i = remove.indexOf(c);
-      if (i >= 0) { remove.splice(i, 1); return false; }
-      return true;
-    });
-    state.lastPlayed = chosen[chosen.length - 1];
-    // 演示模式也模拟「转向」：反转出牌方向（箭头环反向旋转）
-    if (chosen.indexOf('reverse') >= 0) state.direction = -(state.direction || 1);
-    // 模拟一条出牌日志，让出牌动画检测逻辑与真实联机一致
+  // 演示模式本地模拟一次出牌：写日志 → 走真实的事件识别/特效调度管线
+  function demoPlayCards(chosen, state, targets) {
+    targets = targets || {};
+    clearTimeout(demoTurnTimer);
+    const cardId = chosen[chosen.length - 1];
+    const meta = cardMeta(cardId);
+    const hand = state.you.hand;
+    const idx = hand.indexOf(cardId);
+    if (idx >= 0) hand.splice(idx, 1);
+    // 自动补牌，方便连续体验全部效果
+    while (hand.length < 5) hand.push(nextDemoCard());
+
+    state.lastPlayed = cardId;
     state.log = state.log || [];
-    state.log.push(state.you.name + ' 打出「' + cardMeta(state.lastPlayed).name + '」。');
-    Sound.playEvent(chosen.map(c => CARD_SFX[c]).filter(Boolean), 'female');
-    // 轮转到下一位对手
     const me = state.players.find(p => p.id === state.you.id);
-    if (me) { me.handCount = state.you.hand.length; me.isTurn = false; }
-    const next = state.players.find(p => p.id !== state.you.id && p.alive);
-    if (next) { next.isTurn = true; state.turnId = next.id; }
-    state.you.isTurn = false;
-    renderGame(state);
+    const meName = state.you.name;
+    const aliveBots = state.players.filter(p => p.alive && p.id !== state.you.id);
+    let extraDelay = 1400;
+
+    if (cardId === 'reverse') {
+      state.direction = -(state.direction || 1);
+      state.log.push(meName + ' 打出「转向」，出牌方向反转。');
+    } else if (cardId === 'skip') {
+      state.log.push(meName + ' 打出「跳过」。');
+    } else if (cardId === 'shuffle') {
+      state.log.push(meName + ' 洗了牌堆。');
+    } else if (cardId === 'bottom') {
+      state.log.push(meName + ' 打出「抽底」。');
+      state.deckCount = Math.max(1, state.deckCount - 1);
+      const drawn = nextDemoCard();
+      if (hand.length < 7) hand.push(drawn);
+      state.log.push(meName + ' 摸到「' + cardMeta(drawn).name + '」。');
+      extraDelay = 1500;
+    } else if (cardId === 'blame1' || cardId === 'blame2') {
+      const n = cardId === 'blame2' ? 2 : 1;
+      const tid = targets[cardId] || (aliveBots[0] && aliveBots[0].id) || state.you.id;
+      const t = state.players.find(p => p.id === tid) || me;
+      const who = t.id === state.you.id ? '自己' : t.name;
+      state.log.push(meName + ' 打出「' + meta.name + '」，甩锅给 ' + who + '（' + n + ' 张）。');
+      state.turnId = t.id;
+      state.you.isTurn = t.id === state.you.id;
+      state.players.forEach(p => { p.isTurn = p.id === t.id; });
+      state.log.push('轮到 ' + t.name + '。');
+      extraDelay = 1550;
+    } else if (cardId === 'swap') {
+      const tid = targets.swap || (aliveBots[0] && aliveBots[0].id);
+      const t = state.players.find(p => p.id === tid) || aliveBots[0] || me;
+      state.log.push(meName + ' 与 ' + t.name + ' 交换了手牌。');
+      extraDelay = 1550;
+    } else if (cardId === 'favor') {
+      const tid = targets.favor || (aliveBots[0] && aliveBots[0].id);
+      const t = state.players.find(p => p.id === tid) || aliveBots[0] || me;
+      state.log.push(meName + ' 向 ' + t.name + ' 索要一张牌。');
+      extraDelay = 1850;
+      setTimeout(() => {
+        if (!demoMode || state.phase !== 'playing') return;
+        const given = nextDemoCard();
+        state.log.push(t.name + ' 交给 ' + meName + ' 一张「' + cardMeta(given).name + '」。');
+        if (hand.length < 6) hand.push(given);
+        state.you.hand = hand;
+        if (me) me.handCount = hand.length;
+        Sound.sfx('take_card', 0.6);
+        suppressTurnFx = true;
+        try { renderGame(state); } finally { suppressTurnFx = false; }
+      }, 940);
+    } else if (cardId === 'peek') {
+      state.log.push(meName + ' 打出「透视」。');
+      const pool = ['炸弹', '跳过', '转向', '拆除', '预言', '甩锅×1', '交换', '索要'];
+      const top = [];
+      while (top.length < 3) {
+        const c = pool[Math.floor(Math.random() * pool.length)];
+        if (!top.includes(c)) top.push(c);
+      }
+      setTimeout(() => showReveal({ kind: 'peek', data: top }), 60);
+      extraDelay = 1750;
+    } else if (cardId === 'predict') {
+      state.log.push(meName + ' 打出「预言」。');
+      const dist = Math.random() < 0.18 ? null : (1 + Math.floor(Math.random() * 6));
+      setTimeout(() => showReveal({ kind: 'predict', data: dist }), 60);
+      extraDelay = 1750;
+    } else {
+      state.log.push(meName + ' 打出「' + meta.name + '」。');
+    }
+
+    if (me) me.handCount = hand.length;
+    // 默认把回合先显示给下一位对手（甩锅已由上面指定目标）
+    if (cardId !== 'blame1' && cardId !== 'blame2') {
+      const dir = state.direction === -1 ? -1 : 1;
+      const nxt = nextAliveAfter(state, state.you.id, dir) || aliveBots[0];
+      if (nxt) {
+        state.turnId = nxt.id;
+        state.you.isTurn = false;
+        state.players.forEach(p => { p.isTurn = p.id === nxt.id; });
+      }
+    }
+    Sound.playEvent(chosen.map(c => CARD_SFX[c]).filter(Boolean), 'female');
+    suppressTurnFx = true;
+    try { renderGame(state); } finally { suppressTurnFx = false; }
+    demoScheduleTurnBack(state, extraDelay);
+  }
+
+  // 演示模式摸牌：奇数次数摸到炸弹并用拆除化解，偶数次数摸普通牌
+  function demoDraw(state) {
+    if (!state || state.phase !== 'playing' || state.pending || state.turnId !== state.you.id) return;
+    clearTimeout(demoTurnTimer);
+    const me = state.players.find(p => p.id === state.you.id);
+    const hand = state.you.hand;
+    demoDrawCount++;
+    const isBomb = demoDrawCount % 2 === 1;
+    if (isBomb) {
+      if (!hand.includes('defuse')) hand.push('defuse');
+      const di = hand.indexOf('defuse');
+      if (di >= 0) hand.splice(di, 1);
+      state.deckCount = Math.max(0, state.deckCount - 1);
+      state.bombCount = Math.max(0, (state.bombCount || 0) - 1);
+      state.pending = { type: 'place_bomb' };
+      state.log.push(state.you.name + ' 摸到炸弹，用「拆除」化解，请选择把炸弹放回牌堆的位置。');
+    } else {
+      const card = nextDemoCard();
+      state.deckCount = Math.max(1, state.deckCount - 1);
+      hand.push(card);
+      state.log.push(state.you.name + ' 摸到「' + cardMeta(card).name + '」。');
+    }
+    if (me) me.handCount = hand.length;
+    Sound.playEvent([isBomb ? 'defbomb' : 'take_card'], 'female');
+    suppressTurnFx = true;
+    try { renderGame(state); } finally { suppressTurnFx = false; }
+  }
+
+  // 演示模式把炸弹放回牌堆：走 putBack 特效后回到自己回合
+  function demoPlaceBomb(state, pos) {
+    if (!state || !state.pending) return;
+    state.pending = null;
+    state.deckCount = Math.max(1, state.deckCount) + 1;
+    state.bombCount = (state.bombCount || 0) + 1;
+    state.log.push(state.you.name + ' 把炸弹秘密放回了牌堆。');
+    suppressTurnFx = true;
+    try { renderGame(state); } finally { suppressTurnFx = false; }
+    demoScheduleTurnBack(state, 1300);
   }
 
   init();
